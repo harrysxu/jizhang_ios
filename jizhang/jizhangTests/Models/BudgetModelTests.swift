@@ -49,9 +49,9 @@ final class BudgetModelTests: XCTestCase {
     // MARK: - 预算周期测试
     
     func testBudgetPeriodTypes() {
-        XCTAssertEqual(BudgetPeriod.monthly.displayName, "每月")
-        XCTAssertEqual(BudgetPeriod.yearly.displayName, "每年")
-        XCTAssertEqual(BudgetPeriod.custom.displayName, "自定义")
+        XCTAssertEqual(BudgetPeriod.monthly.displayName, (Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "Monthly" : "每月"))
+        XCTAssertEqual(BudgetPeriod.yearly.displayName, (Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "Yearly" : "每年"))
+        XCTAssertEqual(BudgetPeriod.custom.displayName, (Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "Custom" : "自定义"))
     }
     
     // MARK: - 预算创建测试

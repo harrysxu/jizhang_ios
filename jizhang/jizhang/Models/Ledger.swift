@@ -128,7 +128,7 @@ extension Ledger {
             // 创建一级分类（父分类）
             let parentCategory = Category(
                 ledger: self,
-                name: hierarchy.name,
+                name: AppLocalization.string(hierarchy.name),
                 type: .expense,
                 iconName: hierarchy.style.iconName,
                 colorHex: hierarchy.style.color,
@@ -142,7 +142,7 @@ extension Ledger {
             for (childIndex, child) in hierarchy.children.enumerated() {
                 let childCategory = Category(
                     ledger: self,
-                    name: child.name,
+                    name: AppLocalization.string(child.name),
                     type: .expense,
                     iconName: child.style.iconName,
                     parent: parentCategory,
@@ -158,7 +158,7 @@ extension Ledger {
             // 创建一级分类（父分类）
             let parentCategory = Category(
                 ledger: self,
-                name: hierarchy.name,
+                name: AppLocalization.string(hierarchy.name),
                 type: .income,
                 iconName: hierarchy.style.iconName,
                 colorHex: hierarchy.style.color,
@@ -172,7 +172,7 @@ extension Ledger {
             for (childIndex, child) in hierarchy.children.enumerated() {
                 let childCategory = Category(
                     ledger: self,
-                    name: child.name,
+                    name: AppLocalization.string(child.name),
                     type: .income,
                     iconName: child.style.iconName,
                     parent: parentCategory,
@@ -188,7 +188,7 @@ extension Ledger {
     func createDefaultAccounts() {
         let cash = Account(
             ledger: self,
-            name: "现金",
+            name: AppLocalization.string("现金"),
             type: .cash,
             iconName: "banknote.fill"
         )

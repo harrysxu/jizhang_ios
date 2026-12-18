@@ -19,7 +19,7 @@ struct DataInitializer {
     /// 初始化默认账本和数据
     func initializeDefaultData() throws -> Ledger {
         // 创建默认账本
-        let ledger = Ledger(name: "日常账本")
+        let ledger = Ledger(name: AppLocalization.string("日常账本"))
         modelContext.insert(ledger)
         
         // 创建默认分类
@@ -82,7 +82,7 @@ struct DataInitializer {
             }
             
             // 查找对应分类
-            let category = categories.first { $0.name == testData.category }
+            let category = categories.first { $0.name == AppLocalization.string(testData.category) }
             
             // 确定交易类型和账户
             let type: TransactionType = testData.category == "工资" ? .income : .expense
@@ -112,9 +112,9 @@ struct DataInitializer {
     /// 创建默认账户
     private func createDefaultAccounts(for ledger: Ledger) {
         let accounts: [(String, AccountType, Decimal)] = [
-            ("现金", .cash, 1000.0),
-            ("工行储蓄卡", .checking, 5000.0),
-            ("招行信用卡", .creditCard, 0.0)
+            (AppLocalization.string("现金"), .cash, 1000.0),
+            (AppLocalization.string("工行储蓄卡"), .checking, 5000.0),
+            (AppLocalization.string("招行信用卡"), .creditCard, 0.0)
         ]
         
         for (index, accountData) in accounts.enumerated() {
@@ -147,7 +147,8 @@ struct DataInitializer {
             "衣服鞋帽", "房租房贷", "水电燃气", "工资"
         ]
         
-        return (ledger.categories ?? []).filter { categoryNames.contains($0.name) }
+        let localizedNames = Set(categoryNames.map(AppLocalization.string))
+        return (ledger.categories ?? []).filter { localizedNames.contains($0.name) }
     }
 }
 

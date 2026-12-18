@@ -11,6 +11,7 @@ struct BudgetOverviewCard: View {
     let totalBudget: Decimal
     let totalUsed: Decimal
     let remainingDays: Int
+    var currencyCode: String = AppConstants.defaultCurrencyCode
     
     private var progress: Double {
         guard totalBudget > 0 else { return 0 }
@@ -46,7 +47,7 @@ struct BudgetOverviewCard: View {
             
             Spacer()
             
-            Text(totalBudget.formatAmount())
+            Text(totalBudget.formatAmount(currencyCode: currencyCode))
                 .font(.system(size: 18, weight: .semibold, design: .rounded))
                 .foregroundStyle(.primary)
                 .monospacedDigit()
@@ -63,7 +64,7 @@ struct BudgetOverviewCard: View {
             
             Spacer()
             
-            Text(totalUsed.formatAmount())
+            Text(totalUsed.formatAmount(currencyCode: currencyCode))
                 .font(.system(size: 18, weight: .semibold, design: .rounded))
                 .foregroundStyle(progress >= 1.0 ? Color.expenseRed : .primary)
                 .monospacedDigit()
@@ -91,7 +92,7 @@ struct BudgetOverviewCard: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             
-            Text(dailyAverage.formatAmount())
+            Text(dailyAverage.formatAmount(currencyCode: currencyCode))
                 .font(.headline)
                 .foregroundStyle(Color.incomeGreen)
                 .monospacedDigit()

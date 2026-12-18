@@ -27,6 +27,10 @@ struct BudgetDetailView: View {
             return .expenseRed
         }
     }
+
+    private var currencyCode: String {
+        budget.ledger?.currencyCode ?? AppConstants.defaultCurrencyCode
+    }
     
     // 获取本周期内的交易
     private var periodTransactions: [Transaction] {
@@ -100,7 +104,7 @@ struct BudgetDetailView: View {
     
     private var categoryTextView: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(budget.category?.name ?? "未分类")
+                Text(budget.category?.name ?? AppLocalization.string("未分类"))
                 .font(.title2)
                 .fontWeight(.bold)
             
@@ -129,11 +133,11 @@ struct BudgetDetailView: View {
     
     private func amountRow(label: String, amount: Decimal, color: Color?) -> some View {
         HStack {
-            Text(label)
+            Text(AppLocalization.string(label))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Spacer()
-            Text("¥\(amount.formatted(.number.precision(.fractionLength(2))))")
+            Text(amount.formatted(.currency(code: currencyCode)))
                 .font(.headline)
                 .foregroundStyle(color ?? .primary)
                 .monospacedDigit()
@@ -177,7 +181,7 @@ struct BudgetDetailView: View {
             HStack {
                 Text("日均可用")
                 Spacer()
-                Text("¥\(budget.dailyAverage.formatted(.number.precision(.fractionLength(2))))")
+                Text(budget.dailyAverage.formatted(.currency(code: currencyCode)))
                     .foregroundStyle(Color.incomeGreen)
                     .monospacedDigit()
             }
@@ -219,7 +223,7 @@ struct BudgetDetailView: View {
     private func transactionRowView(_ transaction: Transaction) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text(transaction.category?.name ?? "未分类")
+                    Text(transaction.category?.name ?? AppLocalization.string("未分类"))
                     .font(.body)
                 
                 Text(transaction.date.formatted(date: .abbreviated, time: .shortened))
@@ -229,7 +233,7 @@ struct BudgetDetailView: View {
             
             Spacer()
             
-            Text("-¥\(transaction.amount.formatted(.number.precision(.fractionLength(2))))")
+            Text("-\(transaction.amount.formatted(.currency(code: currencyCode)))")
                 .font(.body)
                 .foregroundStyle(Color.expenseRed)
                 .monospacedDigit()
@@ -268,15 +272,13 @@ struct BudgetDetailView: View {
     }
     
     private func formatDateRange() -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MM/dd"
-        return "\(formatter.string(from: budget.startDate)) - \(formatter.string(from: budget.endDate))"
+        let start = budget.startDate.formatted(.dateTime.month(.abbreviated).day())
+        let end = budget.endDate.formatted(.dateTime.month(.abbreviated).day())
+        return "\(start) - \(end)"
     }
     
     private func formatDate(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MM-dd HH:mm"
-        return formatter.string(from: date)
+        date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
     }
     
     private func deleteBudget() {

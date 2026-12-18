@@ -14,6 +14,10 @@ enum ReportTab: String, CaseIterable {
     case comparison = "对比"
     case trend = "趋势"
     case account = "账户"
+
+    var displayName: String {
+        AppLocalization.string(rawValue)
+    }
 }
 
 struct ReportView: View {
@@ -44,7 +48,12 @@ private struct ReportContentView: View {
     @State private var comparisonType: ComparisonReportView.ComparisonType = .monthOverMonth
     
     // 订阅相关
-    @State private var showSubscriptionSheet = false
+    private enum Upgrade: Int, Identifiable {
+        case standard, monthlyComparison
+        var id: Int { rawValue }
+    }
+
+    @State private var upgrade: Upgrade?
     
     init(modelContext: ModelContext) {
         self.modelContext = modelContext
@@ -96,7 +105,7 @@ private struct ReportContentView: View {
                             exportReportCSV()
                         } else {
                             HapticManager.light()
-                            showSubscriptionSheet = true
+                            upgrade = .standard
                         }
                     } label: {
                         HStack(spacing: 4) {
@@ -157,8 +166,21 @@ private struct ReportContentView: View {
                 // 账本切换时重新加载数据
                 loadData()
             }
-            .sheet(isPresented: $showSubscriptionSheet) {
-                SubscriptionView()
+            .onChange(of: appState.subscriptionManager.hasPremiumAccess) { _, active in
+                if !active { selectedTab = .overview }
+            }
+            .sheet(item: $upgrade) { source in
+                switch source {
+                case .standard:
+                    SubscriptionView()
+                case .monthlyComparison:
+                    SubscriptionView {
+                        guard hasAccessToTab(.comparison) else { return }
+                        selectedPeriod = .month
+                        comparisonType = .monthOverMonth
+                        selectedTab = .comparison
+                    }
+                }
             }
         }
     }
@@ -172,10 +194,10 @@ private struct ReportContentView: View {
                     let needsPremium = isPremiumTab(tab) && !hasAccessToTab(tab)
                     
                     Button {
-                        if needsPremium {
+                        if !hasAccessToTab(tab) {
                             // 无权限，显示订阅页面
                             HapticManager.light()
-                            showSubscriptionSheet = true
+                            upgrade = tab == .comparison ? .monthlyComparison : .standard
                         } else {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                                 selectedTab = tab
@@ -183,7 +205,7 @@ private struct ReportContentView: View {
                         }
                     } label: {
                         HStack(spacing: 4) {
-                            Text(tab.rawValue)
+                            Text(tab.displayName)
                                 .font(.subheadline)
                                 .fontWeight(selectedTab == tab ? .semibold : .regular)
                             
@@ -204,6 +226,7 @@ private struct ReportContentView: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
                 }
             }
             .padding(.horizontal, Spacing.m)
@@ -218,30 +241,43 @@ private struct ReportContentView: View {
         VStack(spacing: Spacing.m) {
             insightConclusion
 
-            // 汇总卡片
-            summaryCard
-            
-            // 报表类型选择器
-            Picker("报表类型", selection: Binding(
-                get: { viewModel.reportType },
-                set: { viewModel.reportType = $0; loadData() }
-            )) {
-                Text("支出").tag(ReportType.expense)
-                Text("收入").tag(ReportType.income)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, Spacing.m)
-            
-            // 收支趋势图
-            IncomeExpenseChartView(data: viewModel.dailyData, reportType: viewModel.reportType, period: selectedPeriod)
+            if viewModel.totalIncome != 0 || viewModel.totalExpense != 0 {
+                // 汇总卡片
+                summaryCard
+
+                // 报表类型选择器
+                Picker("报表类型", selection: Binding(
+                    get: { viewModel.reportType },
+                    set: { viewModel.reportType = $0; loadData() }
+                )) {
+                    Text("支出").tag(ReportType.expense)
+                    Text("收入").tag(ReportType.income)
+                }
+                .pickerStyle(.segmented)
                 .padding(.horizontal, Spacing.m)
-            
-            if !viewModel.categoryData.isEmpty {
-                CategoryPieChartView(data: viewModel.categoryData, reportType: viewModel.reportType)
+
+                // 收支趋势图
+                IncomeExpenseChartView(data: viewModel.dailyData, reportType: viewModel.reportType, period: selectedPeriod, currencyCode: currencyCode)
                     .padding(.horizontal, Spacing.m)
 
-                TopRankingView(data: viewModel.topRanking, reportType: viewModel.reportType)
-                    .padding(.horizontal, Spacing.m)
+                if !viewModel.categoryData.isEmpty {
+                    CategoryPieChartView(data: viewModel.categoryData, reportType: viewModel.reportType, currencyCode: currencyCode)
+                        .padding(.horizontal, Spacing.m)
+
+                    TopRankingView(data: viewModel.topRanking, reportType: viewModel.reportType, currencyCode: currencyCode)
+                        .padding(.horizontal, Spacing.m)
+                }
+            } else {
+                Image(systemName: "chart.bar")
+                    .font(.largeTitle)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                    .padding(.top, Spacing.xxl)
+                Text("记下收入或支出后，可在这里查看趋势。")
+                    .font(.body)
+                    .foregroundStyle(Color.brandMuted)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, Spacing.l)
             }
         }
     }
@@ -269,12 +305,13 @@ private struct ReportContentView: View {
     private var conclusionText: String {
         let net = viewModel.totalIncome - viewModel.totalExpense
         if viewModel.totalIncome == 0 && viewModel.totalExpense == 0 {
-            return "本期暂无可分析的流水"
+            return AppLocalization.string("本期暂无可分析的流水")
         }
-        if net >= 0 {
-            return "收入覆盖支出，结余 \(net.formatAmount())"
+        if net == 0 { return AppLocalization.string("本期收支平衡") }
+        if net > 0 {
+            return AppLocalization.format("收入覆盖支出，结余 %@", net.formatAmount(currencyCode: currencyCode))
         }
-        return "支出高于收入 \(abs(net).formatAmount())"
+        return AppLocalization.format("支出高于收入 %@", abs(net).formatAmount(currencyCode: currencyCode))
     }
     
     // MARK: - 对比分析内容
@@ -311,7 +348,8 @@ private struct ReportContentView: View {
                     incomeComparison: comparisonType == .monthOverMonth ? momIncome : yoyIncome,
                     categoryComparisons: comparisonType == .monthOverMonth ? viewModel.monthCategoryComparisons : viewModel.yearCategoryComparisons,
                     comparisonType: comparisonType,
-                    reportType: viewModel.reportType
+                    reportType: viewModel.reportType,
+                    currencyCode: currencyCode
                 )
             } else {
                 emptyComparisonView
@@ -352,7 +390,8 @@ private struct ReportContentView: View {
                         accounts: filteredAccounts,
                         transactions: filteredTransactions
                     )
-                }
+                },
+                currencyCode: currencyCode
             )
             .padding(.top, Spacing.m)
         }
@@ -363,7 +402,7 @@ private struct ReportContentView: View {
     private var accountContent: some View {
         VStack(spacing: Spacing.m) {
             // 账户统计
-            AccountStatisticsView(data: viewModel.accountStatistics)
+            AccountStatisticsView(data: viewModel.accountStatistics, currencyCode: currencyCode)
         }
     }
     
@@ -373,21 +412,26 @@ private struct ReportContentView: View {
         if let currentLedger = appState.currentLedger {
             return transactions.filter { $0.ledger?.id == currentLedger.id }
         }
-        return transactions
+        return []
     }
     
     private var filteredAccounts: [Account] {
         if let currentLedger = appState.currentLedger {
             return accounts.filter { $0.ledger?.id == currentLedger.id }
         }
-        return accounts
+        return []
+    }
+
+    private var currencyCode: String {
+        appState.currentLedger?.currencyCode ?? AppConstants.defaultCurrencyCode
     }
     
     // MARK: - 汇总卡片
     
     private var summaryCard: some View {
         GlassCard(padding: Spacing.l) {
-            if dynamicTypeSize.isAccessibilitySize {
+            if dynamicTypeSize.isAccessibilitySize || [viewModel.totalIncome, viewModel.totalExpense, viewModel.netAmount]
+                .contains(where: { formatSummaryAmount($0).count > 9 }) {
                 VStack(alignment: .leading, spacing: Spacing.m) {
                     accessibleSummaryMetric(
                         title: "收入",
@@ -405,7 +449,7 @@ private struct ReportContentView: View {
                     Divider()
                     accessibleSummaryMetric(
                         title: "结余",
-                        icon: viewModel.netAmount >= 0 ? "arrow.up" : "arrow.down",
+                        icon: viewModel.netAmount == 0 ? "equal" : (viewModel.netAmount > 0 ? "arrow.up" : "arrow.down"),
                         amount: viewModel.netAmount,
                         color: viewModel.netAmount >= 0 ? Color.incomeGreen : Color.expenseRed
                     )
@@ -477,7 +521,7 @@ private struct ReportContentView: View {
                             .minimumScaleFactor(0.6)
                             .lineLimit(1)
                         
-                        Image(systemName: viewModel.netAmount >= 0 ? "arrow.up" : "arrow.down")
+                        Image(systemName: viewModel.netAmount == 0 ? "equal" : (viewModel.netAmount > 0 ? "arrow.up" : "arrow.down"))
                             .font(.caption2)
                             .foregroundStyle(viewModel.netAmount >= 0 ? Color.incomeGreen : Color.expenseRed)
                     }
@@ -499,7 +543,7 @@ private struct ReportContentView: View {
         color: Color
     ) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
-            Label(title, systemImage: icon)
+            Label(AppLocalization.string(title), systemImage: icon)
                 .font(.headline)
                 .foregroundStyle(.primary)
             Text(formatSummaryAmount(amount))
@@ -511,51 +555,19 @@ private struct ReportContentView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title) \(formatSummaryAmount(amount))")
+        .accessibilityLabel("\(AppLocalization.string(title)) \(formatSummaryAmount(amount))")
     }
     
     // 格式化汇总卡片金额
     private func formatSummaryAmount(_ amount: Decimal) -> String {
-        amount.formatSummaryAmount()
+        amount.formatSummaryAmount(currencyCode: currencyCode)
     }
     
     // 计算当前选中周期的日期范围
     private var periodDateRange: (start: Date, end: Date) {
-        let calendar = Calendar.current
-        
-        switch selectedPeriod {
-        case .week:
-            // 周: 从周一到周日
-            let weekStart = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: selectedDate))!
-            let weekEnd = calendar.date(byAdding: .day, value: 6, to: weekStart)!
-            return (weekStart, weekEnd)
-            
-        case .month:
-            // 月: 从1号到月末
-            let components = calendar.dateComponents([.year, .month], from: selectedDate)
-            let monthStart = calendar.date(from: components)!
-            let monthEnd = calendar.date(byAdding: DateComponents(month: 1, day: -1), to: monthStart)!
-            return (monthStart, monthEnd)
-            
-        case .year:
-            // 年: 从1月1日到12月31日
-            let year = calendar.component(.year, from: selectedDate)
-            var startComponents = DateComponents()
-            startComponents.year = year
-            startComponents.month = 1
-            startComponents.day = 1
-            let yearStart = calendar.date(from: startComponents)!
-            
-            var endComponents = DateComponents()
-            endComponents.year = year
-            endComponents.month = 12
-            endComponents.day = 31
-            let yearEnd = calendar.date(from: endComponents)!
-            
-            return (yearStart, yearEnd)
-        }
+        selectedPeriod.range(containing: selectedDate)
     }
-    
+
     private func loadData() {
         // 获取周期日期范围
         let range = periodDateRange
@@ -577,8 +589,8 @@ private struct ReportContentView: View {
         dateFormatter.dateFormat = "yyyyMMdd"
         let startStr = dateFormatter.string(from: range.start)
         let endStr = dateFormatter.string(from: range.end)
-        let ledgerName = appState.currentLedger?.name ?? "全部"
-        let fileName = "统计报表_\(ledgerName)_\(startStr)-\(endStr).csv"
+        let ledgerName = appState.currentLedger?.name ?? AppLocalization.string("全部")
+        let fileName = "\(AppLocalization.string("统计报表"))_\(ledgerName)_\(startStr)-\(endStr).csv"
         
         if let url = CSVExporter.exportReportToFile(
             totalIncome: viewModel.totalIncome,

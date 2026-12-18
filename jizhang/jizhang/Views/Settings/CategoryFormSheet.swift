@@ -169,11 +169,21 @@ struct CategoryFormSheet: View {
                         
                         VStack(alignment: .leading, spacing: 4) {
                             if let parent = parent {
-                                Text("\(parent.name) - \(name.isEmpty ? "分类名称" : name)")
-                                    .font(.body)
+                                Text(AppLocalization.format(
+                                    "%@ - %@",
+                                    parent.name,
+                                    name.isEmpty ? AppLocalization.string("分类名称") : name
+                                ))
+                                .font(.body)
                             } else {
-                                Text(name.isEmpty ? "分类名称" : name)
-                                    .font(.body)
+                                Group {
+                                    if name.isEmpty {
+                                        Text("分类名称")
+                                    } else {
+                                        Text(name)
+                                    }
+                                }
+                                .font(.body)
                             }
                             
                             Text(type.displayName)
@@ -222,7 +232,7 @@ struct CategoryFormSheet: View {
     
     private func saveCategory() {
         guard let ledger = appState.currentLedger else {
-            errorMessage = "未找到当前账本"
+            errorMessage = AppLocalization.string("未找到当前账本")
             showError = true
             return
         }
@@ -258,7 +268,7 @@ struct CategoryFormSheet: View {
             try modelContext.save()
             dismiss()
         } catch {
-            errorMessage = "保存失败: \(error.localizedDescription)"
+            errorMessage = AppLocalization.format("保存失败: %@", error.localizedDescription)
             showError = true
         }
     }

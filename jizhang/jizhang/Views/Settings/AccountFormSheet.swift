@@ -125,9 +125,11 @@ struct AccountFormSheet: View {
     
     private func getCurrencyDisplayName(_ code: String) -> String {
         switch code {
-        case "CNY": return "人民币 (CNY)"
-        case "USD": return "美元 (USD)"
-        case "EUR": return "欧元 (EUR)"
+        case "CNY": return AppLocalization.string("人民币 (CNY)")
+        case "USD": return AppLocalization.string("美元 (USD)")
+        case "EUR": return AppLocalization.string("欧元 (EUR)")
+        case "JPY": return AppLocalization.string("日元 (JPY)")
+        case "HKD": return AppLocalization.string("港币 (HKD)")
         default: return code
         }
     }
@@ -146,7 +148,7 @@ struct AccountFormSheet: View {
     
     private func saveAccount() {
         guard let ledger = appState.currentLedger else {
-            errorMessage = "未找到当前账本"
+            errorMessage = AppLocalization.string("未找到当前账本")
             showError = true
             return
         }
@@ -186,14 +188,14 @@ struct AccountFormSheet: View {
                 _ = try transactionService.adjustBalance(
                     accountID: account.id,
                     to: balance,
-                    note: "账户余额调整"
+                    note: AppLocalization.string("账户余额调整")
                 )
             } else {
                 try modelContext.save()
             }
             dismiss()
         } catch {
-            errorMessage = "保存失败: \(error.localizedDescription)"
+            errorMessage = AppLocalization.format("保存失败: %@", error.localizedDescription)
             showError = true
         }
     }

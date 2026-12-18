@@ -117,7 +117,7 @@ extension XCUIElement {
         swipeLeft()
         
         // 点击删除按钮
-        let deleteButton = buttons["删除"]
+        let deleteButton = buttons[uiText("删除", "Delete")]
         if deleteButton.waitForExistence(timeout: 2) {
             deleteButton.tap()
         }

@@ -35,15 +35,15 @@ enum CloudSyncStatus: Equatable {
     var displayText: String {
         switch self {
         case .notAvailable:
-            return "本地可用，iCloud不可用"
+            return AppLocalization.string("本地可用，iCloud不可用")
         case .idle:
-            return "自动同步"
+            return AppLocalization.string("自动同步")
         case .syncing:
-            return "同步中..."
+            return AppLocalization.string("同步中...")
         case .synced:
-            return "自动同步"
+            return AppLocalization.string("自动同步")
         case .error(let message):
-            return "同步失败: \(message)"
+            return AppLocalization.format("同步失败: %@", message)
         }
     }
     
@@ -219,18 +219,18 @@ class CloudKitService: ObservableObject {
     /// 格式化同步时间
     func formattedSyncTime() -> String {
         guard let date = lastSyncDate else {
-            return "从未同步"
+            return AppLocalization.string("从未同步")
         }
         
         let now = Date()
         let interval = now.timeIntervalSince(date)
         
         if interval < 60 {
-            return "刚刚同步"
+            return AppLocalization.string("刚刚同步")
         } else if interval < 3600 {
-            return "\(Int(interval / 60))分钟前"
+            return AppLocalization.format("%lld分钟前", Int(interval / 60))
         } else if interval < 86400 {
-            return "\(Int(interval / 3600))小时前"
+            return AppLocalization.format("%lld小时前", Int(interval / 3600))
         } else {
             return date.formatted(date: .abbreviated, time: .shortened)
         }

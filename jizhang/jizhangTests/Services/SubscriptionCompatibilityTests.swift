@@ -1,6 +1,7 @@
 import XCTest
 @testable import jizhang
 
+@MainActor
 final class SubscriptionCompatibilityTests: XCTestCase {
     func testExpiredSubscriptionDoesNotGrantPremium() {
         let manager = SubscriptionManager(

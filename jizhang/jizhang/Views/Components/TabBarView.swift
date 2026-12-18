@@ -69,13 +69,13 @@ struct TabBarView: View {
         NavigationSplitView {
             List {
                 Section {
-                    sidebarItem(.home, title: "首页", icon: "house")
-                    sidebarItem(.transactions, title: "流水", icon: "list.bullet")
-                    sidebarItem(.report, title: "洞察", icon: "chart.bar")
-                    sidebarItem(.budget, title: "预算", icon: "gauge.with.dots.needle.33percent")
+                    sidebarItem(.home, title: Tab.home.displayName, icon: "house")
+                    sidebarItem(.transactions, title: Tab.transactions.displayName, icon: "list.bullet")
+                    sidebarItem(.report, title: Tab.report.displayName, icon: "chart.bar")
+                    sidebarItem(.budget, title: Tab.budget.displayName, icon: "gauge.with.dots.needle.33percent")
                 }
                 Section {
-                    sidebarItem(.settings, title: "设置", icon: "gearshape")
+                    sidebarItem(.settings, title: Tab.settings.displayName, icon: "gearshape")
                 }
                 Section {
                     Button {
@@ -84,8 +84,7 @@ struct TabBarView: View {
                         HStack(spacing: 8) {
                             Image(systemName: "plus")
                             Text("记一笔")
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .foregroundStyle(.primary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -185,9 +184,10 @@ struct TabBarView: View {
             }
             .font(.subheadline)
             .padding(.horizontal, Spacing.l)
-            .frame(height: 48)
+            .frame(minHeight: 48)
+            .fixedSize(horizontal: false, vertical: true)
             .background(.bar)
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
         } else if appState.recentlyCreatedTransactionID != nil {
             HStack {
                 Image(systemName: "checkmark.circle")
@@ -201,9 +201,10 @@ struct TabBarView: View {
             }
             .font(.subheadline)
             .padding(.horizontal, Spacing.l)
-            .frame(height: 48)
+            .frame(minHeight: 48)
+            .fixedSize(horizontal: false, vertical: true)
             .background(.bar)
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
         }
     }
 }
@@ -255,7 +256,7 @@ struct CustomTabBar: View {
             // 首页
             TabBarButton(
                 iconName: "house",
-                title: "首页",
+                title: Tab.home.displayName,
                 isSelected: selectedTab == .home
             ) {
                 selectedTab = .home
@@ -264,7 +265,7 @@ struct CustomTabBar: View {
             // 流水
             TabBarButton(
                 iconName: "listDashes",
-                title: "流水",
+                title: Tab.transactions.displayName,
                 isSelected: selectedTab == .transactions
             ) {
                 selectedTab = .transactions
@@ -291,7 +292,7 @@ struct CustomTabBar: View {
             // 报表
             TabBarButton(
                 iconName: "chartBar",
-                title: "洞察",
+                title: Tab.report.displayName,
                 isSelected: selectedTab == .report
             ) {
                 selectedTab = .report
@@ -300,7 +301,7 @@ struct CustomTabBar: View {
             // 设置
             TabBarButton(
                 iconName: "gear",
-                title: "设置",
+                title: Tab.settings.displayName,
                 isSelected: selectedTab == .settings
             ) {
                 selectedTab = .settings
@@ -345,15 +346,18 @@ struct TabBarButton: View {
                 if !dynamicTypeSize.isAccessibilitySize {
                     Text(title)
                         .font(isSelected ? .caption2.weight(.semibold) : .caption2)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
                         .foregroundStyle(isSelected ? Color.brandEmerald : Color.brandMuted)
                 }
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
             .scaleEffect(isPressed ? 0.9 : 1.0)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
+        .accessibilityShowsLargeContentViewer { Text(title) }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .simultaneousGesture(
             DragGesture(minimumDistance: 0)
@@ -379,6 +383,16 @@ enum Tab: Hashable {
     case report
     case settings
     case budget
+
+    var displayName: String {
+        switch self {
+        case .home: return AppLocalization.string("首页")
+        case .transactions: return AppLocalization.string("流水")
+        case .report: return AppLocalization.string("洞察")
+        case .settings: return AppLocalization.string("设置")
+        case .budget: return AppLocalization.string("预算")
+        }
+    }
 }
 
 // MARK: - Preview

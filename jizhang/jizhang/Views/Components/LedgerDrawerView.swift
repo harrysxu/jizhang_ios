@@ -13,8 +13,6 @@ struct LedgerDrawerView: View {
     
     // MARK: - Environment
     
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var modelContext
     @Environment(AppState.self) private var appState
     @Query(sort: \Ledger.sortOrder) private var ledgers: [Ledger]
     
@@ -25,14 +23,12 @@ struct LedgerDrawerView: View {
     // MARK: - State
     
     @State private var showLedgerManagement = false
-    @State private var showLedgerForm = false
     @State private var dragOffset: CGFloat = 0
-    @State private var showSubscriptionSheet = false
     
     // MARK: - Computed
     
-    private var viewModel: LedgerViewModel {
-        LedgerViewModel(modelContext: modelContext)
+    private var access: LedgerAccess {
+        appState.subscriptionManager.ledgerAccess(count: ledgers.count)
     }
     
     private var activeLedgers: [Ledger] {
@@ -90,12 +86,6 @@ struct LedgerDrawerView: View {
                 LedgerManagementView()
             }
         }
-        .sheet(isPresented: $showLedgerForm) {
-            LedgerFormSheet(ledger: nil, viewModel: viewModel)
-        }
-        .sheet(isPresented: $showSubscriptionSheet) {
-            SubscriptionView()
-        }
     }
     
     // MARK: - Drawer Content
@@ -127,18 +117,12 @@ struct LedgerDrawerView: View {
                     ForEach(activeLedgers) { ledger in
                         LedgerDrawerRow(
                             ledger: ledger,
-                            isSelected: appState.currentLedger?.id == ledger.id,
-                            canSwitch: ledger.isDefault || appState.subscriptionManager.hasAccess(to: .accountManagement)
+                            isSelected: appState.currentLedger?.id == ledger.id
                         ) {
-                            if ledger.isDefault || appState.subscriptionManager.hasAccess(to: .accountManagement) {
-                                selectLedger(ledger)
-                            } else {
-                                HapticManager.light()
-                                showSubscriptionSheet = true
-                            }
+                            selectLedger(ledger)
                         }
                     }
-                    
+
                     Divider()
                         .padding(.vertical, Spacing.m)
                     
@@ -173,15 +157,14 @@ struct LedgerDrawerView: View {
     
     private var actionButtons: some View {
         VStack(spacing: 0) {
-            // 新建账本
-            Button {
-                if appState.subscriptionManager.hasAccess(to: .accountManagement) {
-                    showLedgerForm = true
-                } else {
-                    HapticManager.light()
-                    showSubscriptionSheet = true
-                }
-            } label: {
+            Text(access.summary)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Spacing.l)
+                .accessibilityIdentifier("ledger.quota")
+
+            LedgerCreationButton(access: access) {
                 HStack(spacing: Spacing.m) {
                     ZStack {
                         Circle()
@@ -199,7 +182,7 @@ struct LedgerDrawerView: View {
                     
                     Spacer()
                     
-                    if !appState.subscriptionManager.hasAccess(to: .accountManagement) {
+                    if !access.canCreate {
                         Image(systemName: "crown.fill")
                             .font(.system(size: 14))
                             .foregroundStyle(.orange)
@@ -207,17 +190,12 @@ struct LedgerDrawerView: View {
                 }
                 .padding(.horizontal, Spacing.l)
                 .padding(.vertical, Spacing.m)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             
-            // 管理账本
             Button {
-                if appState.subscriptionManager.hasAccess(to: .accountManagement) {
-                    showLedgerManagement = true
-                } else {
-                    HapticManager.light()
-                    showSubscriptionSheet = true
-                }
+                showLedgerManagement = true
             } label: {
                 HStack(spacing: Spacing.m) {
                     ZStack {
@@ -236,18 +214,13 @@ struct LedgerDrawerView: View {
                     
                     Spacer()
                     
-                    if !appState.subscriptionManager.hasAccess(to: .accountManagement) {
-                        Image(systemName: "crown.fill")
-                            .font(.system(size: 14))
-                            .foregroundStyle(.orange)
-                    } else {
-                        Image(systemName: "chevron.right")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, Spacing.l)
                 .padding(.vertical, Spacing.m)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
@@ -258,7 +231,6 @@ struct LedgerDrawerView: View {
     private func selectLedger(_ ledger: Ledger) {
         HapticManager.selection()
         appState.currentLedger = ledger
-        appState.saveCurrentLedgerID()
         
         // 延迟关闭，让用户看到选中效果
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
@@ -279,7 +251,6 @@ struct LedgerDrawerView: View {
 private struct LedgerDrawerRow: View {
     let ledger: Ledger
     let isSelected: Bool
-    var canSwitch: Bool = true
     let action: () -> Void
     
     var body: some View {
@@ -319,41 +290,25 @@ private struct LedgerDrawerRow: View {
                         }
                     }
                     
-                    // 统计信息
-                    HStack(spacing: 8) {
-                        Text("\(ledger.activeAccountsCount)个账户")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        
-                        Text("•")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        
-                        Text("\(ledger.thisMonthTransactionCount)笔本月交易")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    LedgerActivitySummary(ledger: ledger)
                 }
                 
                 Spacer()
                 
-                // 选中标记或锁定标记
+                // 选中标记
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.title3)
                         .foregroundStyle(Color.primaryBlue)
-                } else if !canSwitch {
-                    Image(systemName: "crown.fill")
-                        .font(.system(size: 16))
-                        .foregroundStyle(.orange)
                 }
             }
             .padding(.horizontal, Spacing.l)
             .padding(.vertical, Spacing.m)
             .background(isSelected ? Color.primaryBlue.opacity(0.08) : Color.clear)
-            .opacity(canSwitch ? 1.0 : 0.6)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("ledger.row")
     }
 }
 

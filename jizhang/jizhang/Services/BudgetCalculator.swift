@@ -31,7 +31,7 @@ protocol BudgetCalculating {
 enum BudgetCalculationError: LocalizedError {
     case budgetNotFound
 
-    var errorDescription: String? { "未找到预算" }
+    var errorDescription: String? { AppLocalization.string("未找到预算") }
 }
 
 @MainActor

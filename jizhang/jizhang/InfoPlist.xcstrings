@@ -1,0 +1,91 @@
+{
+  "sourceLanguage": "zh-Hans",
+  "strings": {
+    "CFBundleDisplayName": {
+      "comment": "App name shown on the Home Screen. “Simple Ledger” is a provisional English name.",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "简记账"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simple Ledger"
+          }
+        }
+      }
+    },
+    "CFBundleName": {
+      "comment": "Internal bundle display name.",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "简记账"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simple Ledger"
+          }
+        }
+      }
+    },
+    "NSSiriUsageDescription": {
+      "comment": "Privacy purpose shown before Siri access.",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "简记账需要使用 Siri 快速记账和查询账本信息"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simple Ledger uses Siri to add expenses and check ledger information."
+          }
+        }
+      }
+    },
+    "CFBundleTypeName": {
+      "comment": "Document type name for ledger backup files.",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记账账本备份文件"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ledger Backup"
+          }
+        }
+      }
+    },
+    "UTTypeDescription": {
+      "comment": "Description shown for exported ledger backup files.",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记账账本备份文件"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ledger Backup File"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.3"
+}

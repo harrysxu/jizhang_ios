@@ -305,7 +305,7 @@ final class LedgerModelTests: XCTestCase {
         let categories = ledger.categories ?? []
         
         // 查找"餐饮"分类
-        let foodCategory = categories.first { $0.name == "餐饮" && $0.parent == nil }
+        let foodCategory = categories.first { $0.name == (Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "Food & Drink" : "餐饮") && $0.parent == nil }
         XCTAssertNotNil(foodCategory)
         
         // 验证有子分类
@@ -332,7 +332,7 @@ final class LedgerModelTests: XCTestCase {
         
         let cashAccount = accounts.first { $0.type == .cash }
         XCTAssertNotNil(cashAccount)
-        XCTAssertEqual(cashAccount?.name, "现金")
+        XCTAssertEqual(cashAccount?.name, (Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "Cash" : "现金"))
     }
     
     // MARK: - 账本排序测试

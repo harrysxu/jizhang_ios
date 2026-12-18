@@ -53,16 +53,21 @@ struct GetTodayExpenseIntent: AppIntent {
         let totalExpense = transactions.reduce(Decimal(0)) { $0 + $1.amount }
         
         // 4. 构建响应
-        let formattedAmount = formatAmount(totalExpense)
-        let message = totalExpense > 0
-            ? "今天花了 ¥\(formattedAmount)，共\(transactions.count)笔"
-            : "今天还没有支出记录"
-        
+        let message = Self.response(totalExpense, count: transactions.count, currencyCode: ledger.currencyCode)
         let dialog = IntentDialog(stringLiteral: message)
         
         return .result(value: message, dialog: dialog)
     }
     
+    static func response(_ total: Decimal, count: Int, currencyCode: String) -> String {
+        guard count > 0 else { return AppLocalization.string("今天还没有支出记录") }
+        let formattedAmount = total.toCurrencyString(currencyCode: currencyCode)
+        if count == 1 {
+            return AppLocalization.format("今天花了 %@，共 1 笔", formattedAmount)
+        }
+        return AppLocalization.format("今天花了 %@，共%lld笔", formattedAmount, count)
+    }
+
     // MARK: - Helper Methods
     
     private func getCurrentLedger(context: ModelContext, appGroupIdentifier: String) async throws -> Ledger? {
@@ -83,12 +88,4 @@ struct GetTodayExpenseIntent: AppIntent {
         return try context.fetch(descriptor).first
     }
     
-    private func formatAmount(_ amount: Decimal) -> String {
-        let nsNumber = amount as NSDecimalNumber
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = 2
-        formatter.maximumFractionDigits = 2
-        return formatter.string(from: nsNumber) ?? "0.00"
-    }
 }

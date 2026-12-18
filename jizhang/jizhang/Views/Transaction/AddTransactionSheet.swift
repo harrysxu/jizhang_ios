@@ -14,8 +14,11 @@ struct AddTransactionSheet: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(AppState.self) private var appState
     
+    var onSaved: (() -> Void)? = nil
+    @ScaledMetric(relativeTo: .subheadline) private var quickAmountWidth = 108.0
     @State private var viewModel = AddTransactionViewModel()
     @FocusState private var isAmountFocused: Bool
+    @State private var invalidAmount = false
     @State private var isSaving = false
     
     var body: some View {
@@ -33,25 +36,37 @@ struct AddTransactionSheet: View {
                     AmountInputField(
                         amount: $viewModel.amount,
                         isFocused: $isAmountFocused,
+                        invalidInput: $invalidAmount,
                         currencyCode: appState.currentLedger?.currencyCode ?? "CNY"
                     )
                     .padding(.vertical, Spacing.l)
 
-                    HStack(spacing: Spacing.s) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: quickAmountWidth), spacing: Spacing.s)], spacing: Spacing.xs) {
                         ForEach([20, 50, 100], id: \.self) { value in
-                            Button("¥\(value)") { viewModel.amount = Decimal(value) }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
+                            Button {
+                                invalidAmount = false
+                                viewModel.amount = Decimal(value)
+                            } label: {
+                                Text(Decimal(value).toCurrencyString(currencyCode: appState.currentLedger?.currencyCode ?? AppConstants.defaultCurrencyCode))
+                                    .monospacedDigit()
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
+                                    .frame(maxWidth: .infinity, minHeight: 32)
+                            }
+                            .buttonStyle(.bordered)
+                            .frame(minHeight: 44)
                         }
-                        Spacer()
-                        Button {
-                            viewModel.repeatLastTransaction()
-                        } label: {
-                            Label("上一笔", systemImage: "arrow.counterclockwise")
+                        if appState.currentLedger?.transactions?.contains(where: { $0.type != .adjustment }) == true {
+                            Button {
+                                invalidAmount = false
+                                viewModel.repeatLastTransaction()
+                            } label: {
+                                Label("上一笔", systemImage: "arrow.counterclockwise")
+                                    .frame(minHeight: 44)
+                            }
                         }
-                        .buttonStyle(.borderless)
-                        .font(.subheadline)
                     }
+                    .font(.subheadline)
                     .padding(.horizontal, Spacing.m)
 
                     // 快速选择分类区域
@@ -83,6 +98,7 @@ struct AddTransactionSheet: View {
                     do {
                         let receipt = try await viewModel.saveTransaction()
                         appState.offerUndoForCreatedTransaction(receipt)
+                        onSaved?()
                         dismiss()
                     } catch {
                         // 错误已在viewModel中处理
@@ -92,18 +108,24 @@ struct AddTransactionSheet: View {
                 HStack {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 20))
-                    Text(isSaving ? "正在保存" : "保存")
+                    Group {
+                        if isSaving {
+                            Text("正在保存")
+                        } else {
+                            Text("保存")
+                        }
+                    }
                         .font(.headline)
                 }
                 .foregroundColor(.white)
                 .frame(maxWidth: .infinity)
-                .frame(height: 50)
+                .frame(minHeight: 50)
                 .background(
                     RoundedRectangle(cornerRadius: CornerRadius.medium)
-                        .fill(viewModel.isValid ? Color.primaryBlue : Color.gray.opacity(0.5))
+                        .fill(viewModel.isValid && !invalidAmount ? Color.primaryBlue : Color.gray.opacity(0.5))
                 )
             }
-            .disabled(!viewModel.isValid || isSaving)
+            .disabled(invalidAmount || !viewModel.isValid || isSaving)
             .buttonStyle(ScaleButtonStyle())
             .padding(.horizontal, Spacing.m)
             .padding(.bottom, Spacing.m)
@@ -131,19 +153,19 @@ struct AddTransactionSheet: View {
 private struct SelectionArea: View {
     @Bindable var viewModel: AddTransactionViewModel
     @State private var showMoreFields = false
-    
+
     var body: some View {
         VStack(spacing: Spacing.m) {
             // 第一行：根据类型显示不同内容
             if viewModel.type == .transfer {
                 // 转账模式：转出账户和转入账户
-                HStack(spacing: Spacing.m) {
+                TransactionFieldRow {
                     // 转出账户
-                    SelectionCard(
+                    TransactionSelectionCard(
                         icon: "arrow.up.circle.fill",
                         iconColor: .red,
                         title: "转出账户",
-                        value: viewModel.selectedAccount?.name ?? "请选择",
+                        value: viewModel.selectedAccount?.name ?? AppLocalization.string("请选择"),
                         showArrow: true
                     ) {
                         viewModel.showAccountPicker = true
@@ -151,11 +173,11 @@ private struct SelectionArea: View {
                     .frame(maxWidth: .infinity)
                     
                     // 转入账户
-                    SelectionCard(
+                    TransactionSelectionCard(
                         icon: "arrow.down.circle.fill",
                         iconColor: .green,
                         title: "转入账户",
-                        value: viewModel.selectedToAccount?.name ?? "请选择",
+                        value: viewModel.selectedToAccount?.name ?? AppLocalization.string("请选择"),
                         showArrow: true
                     ) {
                         viewModel.showToAccountPicker = true
@@ -164,13 +186,13 @@ private struct SelectionArea: View {
                 }
             } else {
                 // 收支模式：账户和分类
-                HStack(spacing: Spacing.m) {
+                TransactionFieldRow {
                     // 账户
-                    SelectionCard(
+                    TransactionSelectionCard(
                         icon: "creditcard.fill",
                         iconColor: .blue,
                         title: "账户",
-                        value: viewModel.selectedAccount?.name ?? "请选择",
+                        value: viewModel.selectedAccount?.name ?? AppLocalization.string("请选择"),
                         showArrow: true
                     ) {
                         viewModel.showAccountPicker = true
@@ -178,9 +200,10 @@ private struct SelectionArea: View {
                     .frame(maxWidth: .infinity)
                     
                     // 分类
-                    SelectionCard(
-                        icon: viewModel.selectedCategory?.iconName ?? "folder.fill",
-                        iconColor: viewModel.selectedCategory != nil ? Color(hex: viewModel.selectedCategory!.colorHex) : .orange,
+                    TransactionSelectionCard(
+                        icon: "folder.fill",
+                        categoryIcon: viewModel.selectedCategory?.iconName,
+                        iconColor: viewModel.selectedCategory.map { Color(hex: $0.colorHex) } ?? .orange,
                         title: "分类",
                         value: viewModel.displayCategory,
                         showArrow: true
@@ -193,45 +216,44 @@ private struct SelectionArea: View {
             
             DisclosureGroup("更多字段", isExpanded: $showMoreFields) {
                 VStack(spacing: Spacing.m) {
-                    HStack(spacing: Spacing.m) {
-                // 日期
-                SelectionCard(
-                    icon: "calendar",
-                    iconColor: .purple,
-                    title: "日期",
-                    value: viewModel.date.smartDescription,
-                    showArrow: true
-                ) {
-                    viewModel.showDatePicker = true
-                }
-                .frame(maxWidth: .infinity)
-                
-                // 时间
-                SelectionCard(
-                    icon: "clock",
-                    iconColor: .green,
-                    title: "时间",
-                    value: viewModel.date.timeString,
-                    showArrow: true
-                ) {
-                    viewModel.showTimePicker = true
-                }
-                .frame(maxWidth: .infinity)
+                    TransactionFieldRow {
+                        // 日期
+                        TransactionSelectionCard(
+                            icon: "calendar",
+                            iconColor: .purple,
+                            title: "日期",
+                            value: viewModel.date.smartDescription,
+                            showArrow: true
+                        ) {
+                            viewModel.showDatePicker = true
+                        }
+                        .frame(maxWidth: .infinity)
+
+                        // 时间
+                        TransactionSelectionCard(
+                            icon: "clock",
+                            iconColor: .green,
+                            title: "时间",
+                            value: viewModel.date.timeString,
+                            showArrow: true
+                        ) {
+                            viewModel.showTimePicker = true
+                        }
+                        .frame(maxWidth: .infinity)
                     }
 
-                    HStack(spacing: Spacing.m) {
-                // 备注
-                SelectionCard(
-                    icon: "note.text",
-                    iconColor: .gray,
-                    title: "备注",
-                    value: viewModel.note.isEmpty ? "添加备注" : viewModel.note,
-                    showArrow: true
-                ) {
-                    viewModel.showNotePicker = true
-                }
-                .frame(maxWidth: .infinity)
+                    // 备注
+                    TransactionSelectionCard(
+                        icon: "note.text",
+                        iconColor: .gray,
+                        title: "备注",
+                        value: viewModel.note.isEmpty ? AppLocalization.string("添加备注") : viewModel.note,
+                        showArrow: true,
+                        valueLineLimit: 2
+                    ) {
+                        viewModel.showNotePicker = true
                     }
+                    .frame(maxWidth: .infinity)
                 }
                 .padding(.top, Spacing.s)
             }
@@ -266,12 +288,27 @@ private struct SelectionArea: View {
 
 // MARK: - Selection Card
 
-private struct SelectionCard: View {
+struct TransactionFieldRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: Spacing.m))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.m))
+        layout { content() }
+    }
+}
+
+struct TransactionSelectionCard: View {
     let icon: String
+    @ScaledMetric(relativeTo: .caption) private var iconSize: CGFloat = 16
+    var categoryIcon: String? = nil
     let iconColor: Color
     let title: String
     let value: String
     let showArrow: Bool
+    var valueLineLimit: Int? = nil
     let action: () -> Void
     
     var body: some View {
@@ -279,11 +316,18 @@ private struct SelectionCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 // 顶部：图标和标题
                 HStack(spacing: 6) {
-                    Image(systemName: icon)
-                        .font(.system(size: 14))
-                        .foregroundColor(iconColor)
+                    Group {
+                        if let categoryIcon {
+                            PhosphorIcon.icon(named: categoryIcon)
+                        } else {
+                            Image(systemName: icon).resizable().scaledToFit()
+                        }
+                    }
+                    .frame(width: iconSize, height: iconSize)
+                    .foregroundStyle(iconColor)
+                    .accessibilityHidden(true)
                     
-                    Text(title)
+                    Text(AppLocalization.string(title))
                         .font(.caption)
                         .foregroundColor(.secondary)
                     
@@ -298,9 +342,10 @@ private struct SelectionCard: View {
                 
                 // 底部：值
                 Text(value)
-                    .font(.system(size: 15))
-                    .foregroundColor(value == "请选择" || value == "添加备注" ? .secondary : .primary)
-                    .lineLimit(1)
+                    .font(.subheadline)
+                    .foregroundColor(value == AppLocalization.string("请选择") || value == AppLocalization.string("添加备注") ? .secondary : .primary)
+                    .lineLimit(valueLineLimit)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 12)
@@ -311,7 +356,7 @@ private struct SelectionCard: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(title)，\(value)")
+        .accessibilityLabel(Text(AppLocalization.format("%@，%@", AppLocalization.string(title), value)))
         .accessibilityIdentifier("transaction.selection.\(title)")
     }
 }
@@ -333,7 +378,7 @@ private struct DatePickerSheet: View {
                 displayedComponents: [.date]
             )
             .datePickerStyle(.graphical)
-            .environment(\.locale, Locale(identifier: "zh_CN"))
+
             .padding()
         }
         .background(Color(.systemBackground))
@@ -374,7 +419,7 @@ private struct TimePickerSheet: View {
                 )
                 .datePickerStyle(.wheel)
                 .labelsHidden()
-                .environment(\.locale, Locale(identifier: "zh_CN"))
+
                 
                 Spacer()
             }
@@ -387,9 +432,15 @@ private struct TimePickerSheet: View {
 
 // MARK: - Note Input Sheet
 
-private struct NoteInputSheet: View {
+struct NoteInputSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var note: String
+    @State private var draft: String
+
+    init(note: Binding<String>) {
+        _note = note
+        _draft = State(initialValue: note.wrappedValue)
+    }
     
     @FocusState private var isFocused: Bool
     
@@ -400,11 +451,13 @@ private struct NoteInputSheet: View {
                 title: "添加备注",
                 confirmText: "完成"
             ) {
+                note = draft
                 dismiss()
             }
-            
+
             VStack(spacing: Spacing.m) {
-                TextEditor(text: $note)
+                TextEditor(text: $draft)
+                    .accessibilityLabel("备注")
                     .frame(minHeight: 150)
                     .padding(Spacing.s)
                     .background(
@@ -427,68 +480,22 @@ private struct NoteInputSheet: View {
 
 // MARK: - Quick Category Selection
 
-/// 快速选择分类区域 - 最多显示两行
+/// 快速分类按可用宽度和系统字号换行。
 private struct QuickCategorySelection: View {
     let categories: [Category]
     let selectedCategory: Category?
     let onSelect: (Category) -> Void
     
-    // 每行最多显示的数量
-    private let maxPerRow = 5
-    
-    private var firstRowCategories: [Category] {
-        Array(categories.prefix(maxPerRow))
-    }
-    
-    private var secondRowCategories: [Category] {
-        if categories.count > maxPerRow {
-            return Array(categories.dropFirst(maxPerRow).prefix(maxPerRow))
-        }
-        return []
-    }
-    
+    @ScaledMetric(relativeTo: .caption) private var cellWidth: CGFloat = 108
+
     var body: some View {
-        VStack(spacing: Spacing.s) {
-            // 第一行
-            HStack(spacing: Spacing.s) {
-                ForEach(firstRowCategories) { category in
-                    QuickCategoryButton(
-                        category: category,
-                        isSelected: selectedCategory?.id == category.id,
-                        onTap: { onSelect(category) }
-                    )
-                }
-                
-                // 如果第一行不满，添加空白占位
-                if firstRowCategories.count < maxPerRow {
-                    ForEach(0..<(maxPerRow - firstRowCategories.count), id: \.self) { _ in
-                        Color.clear
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 36)
-                    }
-                }
-            }
-            
-            // 第二行（如果有）
-            if !secondRowCategories.isEmpty {
-                HStack(spacing: Spacing.s) {
-                    ForEach(secondRowCategories) { category in
-                        QuickCategoryButton(
-                            category: category,
-                            isSelected: selectedCategory?.id == category.id,
-                            onTap: { onSelect(category) }
-                        )
-                    }
-                    
-                    // 如果第二行不满，添加空白占位
-                    if secondRowCategories.count < maxPerRow {
-                        ForEach(0..<(maxPerRow - secondRowCategories.count), id: \.self) { _ in
-                            Color.clear
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 36)
-                        }
-                    }
-                }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: cellWidth), spacing: Spacing.s)], spacing: Spacing.s) {
+            ForEach(categories.prefix(10)) { category in
+                QuickCategoryButton(
+                    category: category,
+                    isSelected: selectedCategory?.id == category.id,
+                    onTap: { onSelect(category) }
+                )
             }
         }
         .padding(.vertical, Spacing.s)
@@ -513,24 +520,31 @@ private struct QuickCategoryButton: View {
                     .frame(width: 14, height: 14)
                 
                 Text(displayName)
-                    .font(.system(size: 12))
-                    .lineLimit(1)
+                    .font(.caption.weight(.medium))
+                    .lineLimit(2)
+                    .foregroundStyle(.primary)
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.caption.bold())
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity)
-            .frame(height: 36)
-            .foregroundColor(isSelected ? .white : Color(hex: category.colorHex))
+            .frame(minHeight: 44)
+            .foregroundStyle(Color(hex: category.colorHex))
             .background(
                 RoundedRectangle(cornerRadius: 8)
-                    .fill(isSelected ? Color(hex: category.colorHex) : Color(hex: category.colorHex).opacity(0.1))
+                    .fill(Color(hex: category.colorHex).opacity(isSelected ? 0.20 : 0.08))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color(hex: category.colorHex).opacity(isSelected ? 0 : 0.3), lineWidth: 1)
+                    .stroke(Color(hex: category.colorHex).opacity(isSelected ? 1 : 0.25), lineWidth: isSelected ? 2 : 1)
             )
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

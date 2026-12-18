@@ -365,31 +365,31 @@ class LedgerExportService {
     /// - Parameter ledger: 要导出的账本
     /// - Returns: JSON格式的Data
     func export(ledger: Ledger) throws -> Data {
-        progressHandler?(0.1, "正在准备导出数据...")
+        progressHandler?(0.1, AppLocalization.string("正在准备导出数据..."))
         
         // 创建账本DTO
         let ledgerDTO = LedgerDTO(from: ledger)
-        progressHandler?(0.2, "正在导出账户...")
+        progressHandler?(0.2, AppLocalization.string("正在导出账户..."))
         
         // 创建账户DTOs
         let accountDTOs = (ledger.accounts ?? []).map { AccountDTO(from: $0) }
-        progressHandler?(0.3, "正在导出分类...")
+        progressHandler?(0.3, AppLocalization.string("正在导出分类..."))
         
         // 创建分类DTOs
         let categoryDTOs = (ledger.categories ?? []).map { CategoryDTO(from: $0) }
-        progressHandler?(0.5, "正在导出交易记录...")
+        progressHandler?(0.5, AppLocalization.string("正在导出交易记录..."))
         
         // 创建交易DTOs
         let transactionDTOs = (ledger.transactions ?? []).map { TransactionDTO(from: $0) }
-        progressHandler?(0.7, "正在导出预算...")
+        progressHandler?(0.7, AppLocalization.string("正在导出预算..."))
         
         // 创建预算DTOs
         let budgetDTOs = (ledger.budgets ?? []).map { BudgetDTO(from: $0) }
-        progressHandler?(0.8, "正在导出标签...")
+        progressHandler?(0.8, AppLocalization.string("正在导出标签..."))
         
         // 创建标签DTOs
         let tagDTOs = (ledger.tags ?? []).map { TagDTO(from: $0) }
-        progressHandler?(0.9, "正在生成文件...")
+        progressHandler?(0.9, AppLocalization.string("正在生成文件..."))
         
         // 创建导出数据
         let manifest = BackupManifest(
@@ -419,7 +419,7 @@ class LedgerExportService {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         
         let data = try encoder.encode(exportData)
-        progressHandler?(1.0, "导出完成")
+        progressHandler?(1.0, AppLocalization.string("导出完成"))
         
         return data
     }
@@ -470,12 +470,12 @@ extension LedgerExportService {
         
         var summary: String {
             var parts: [String] = []
-            if accountCount > 0 { parts.append("\(accountCount) 个账户") }
-            if categoryCount > 0 { parts.append("\(categoryCount) 个分类") }
-            if transactionCount > 0 { parts.append("\(transactionCount) 笔交易") }
-            if budgetCount > 0 { parts.append("\(budgetCount) 个预算") }
-            if tagCount > 0 { parts.append("\(tagCount) 个标签") }
-            return parts.isEmpty ? "无数据" : parts.joined(separator: "、")
+            if accountCount > 0 { parts.append(AppLocalization.format("%lld 个账户", accountCount)) }
+            if categoryCount > 0 { parts.append(AppLocalization.format("%lld 个分类", categoryCount)) }
+            if transactionCount > 0 { parts.append(AppLocalization.format("%lld 笔交易", transactionCount)) }
+            if budgetCount > 0 { parts.append(AppLocalization.format("%lld 个预算", budgetCount)) }
+            if tagCount > 0 { parts.append(AppLocalization.format("%lld 个标签", tagCount)) }
+            return parts.isEmpty ? AppLocalization.string("无数据") : ListFormatter.localizedString(byJoining: parts)
         }
     }
     
@@ -501,11 +501,11 @@ enum LedgerExportError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .encodingFailed(let reason):
-            return "数据编码失败: \(reason)"
+            return AppLocalization.format("数据编码失败: %@", reason)
         case .fileCreationFailed(let reason):
-            return "文件创建失败: \(reason)"
+            return AppLocalization.format("文件创建失败: %@", reason)
         case .ledgerNotFound:
-            return "未找到账本"
+            return AppLocalization.string("未找到账本")
         }
     }
 }

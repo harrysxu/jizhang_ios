@@ -27,9 +27,9 @@ enum StoreInitializationError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .appGroupUnavailable:
-            return "无法访问应用数据目录。原始账本没有被修改。"
+            return AppLocalization.string("无法访问应用数据目录。原始账本没有被修改。")
         case .openFailed(_, let error):
-            return "账本暂时无法打开：\(error.localizedDescription)"
+            return AppLocalization.format("账本暂时无法打开：%@", error.localizedDescription)
         }
     }
 

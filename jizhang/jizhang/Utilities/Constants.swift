@@ -181,13 +181,13 @@ enum AppConstants {
 
 /// 订阅产品ID
 enum SubscriptionProducts {
-    /// 月订阅 - 3元/月
+    /// 月订阅
     static let monthlyID = "com.xxl.jizhang.subscription.monthly"
     
-    /// 年订阅 - 28元/年
+    /// 年订阅
     static let yearlyID = "com.xxl.jizhang.subscription.yearly"
     
-    /// 买断 - 38元
+    /// 买断
     static let lifetimeID = "com.xxl.jizhang.lifetime"
     
     /// 所有产品ID

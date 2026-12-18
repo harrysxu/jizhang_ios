@@ -16,7 +16,19 @@ enum ReportPeriod: String, CaseIterable {
     case year = "按年"
     
     var displayName: String {
-        rawValue
+        AppLocalization.string(rawValue)
+    }
+
+    /// 现有图表与 CSV 使用闭区间，取下一周期起点之前最后一个可表示的时刻。
+    func range(containing date: Date, calendar: Calendar = .current) -> (start: Date, end: Date) {
+        let unit: Calendar.Component
+        switch self {
+        case .week: unit = .weekOfYear
+        case .month: unit = .month
+        case .year: unit = .year
+        }
+        guard let interval = calendar.dateInterval(of: unit, for: date) else { return (date, date) }
+        return (interval.start, Date(timeIntervalSinceReferenceDate: interval.end.timeIntervalSinceReferenceDate.nextDown))
     }
 }
 
@@ -51,6 +63,7 @@ struct ReportPeriodPicker: View {
                         .foregroundStyle(.primary)
                         .frame(width: 44, height: 44)
                 }
+                .accessibilityLabel("上个周期")
                 
                 Spacer()
                 
@@ -66,6 +79,7 @@ struct ReportPeriodPicker: View {
                         .foregroundStyle(.primary)
                         .frame(width: 44, height: 44)
                 }
+                .accessibilityLabel("下个周期")
             }
             .padding(.horizontal, Spacing.m)
         }
@@ -75,72 +89,25 @@ struct ReportPeriodPicker: View {
     
     /// 格式化日期范围显示
     private var formattedDateRange: String {
-        let calendar = Calendar.current
-        
         switch selectedPeriod {
         case .week:
-            // 显示周范围: 2026年第4周 (01-20 ~ 01-26)
-            let weekOfYear = calendar.component(.weekOfYear, from: selectedDate)
-            let year = calendar.component(.year, from: selectedDate)
-            
-            if let weekStart = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: selectedDate)),
-               let weekEnd = calendar.date(byAdding: .day, value: 6, to: weekStart) {
-                let formatter = DateFormatter()
-                formatter.dateFormat = "MM-dd"
-                return "\(year)年第\(weekOfYear)周 (\(formatter.string(from: weekStart)) ~ \(formatter.string(from: weekEnd)))"
-            }
-            return "\(year)年第\(weekOfYear)周"
-            
+            let range = selectedPeriod.range(containing: selectedDate)
+            let formatter = DateIntervalFormatter()
+            formatter.locale = .current
+            formatter.dateTemplate = "yMMMd"
+            return formatter.string(from: range.start, to: range.end)
         case .month:
-            // 显示月份: 2026-01
-            let formatter = DateFormatter()
-            formatter.dateFormat = "yyyy-MM"
-            return formatter.string(from: selectedDate)
-            
+            return selectedDate.formatted(.dateTime.year().month(.wide))
         case .year:
-            // 显示年份: 2026年
-            let year = calendar.component(.year, from: selectedDate)
-            return "\(year)年"
+            return selectedDate.formatted(.dateTime.year())
         }
     }
-    
+
     /// 获取当前选择的日期范围
     var dateRange: (start: Date, end: Date) {
-        let calendar = Calendar.current
-        
-        switch selectedPeriod {
-        case .week:
-            // 周: 从周一到周日
-            let weekStart = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: selectedDate))!
-            let weekEnd = calendar.date(byAdding: .day, value: 6, to: weekStart)!
-            return (weekStart, weekEnd)
-            
-        case .month:
-            // 月: 从1号到月末
-            let components = calendar.dateComponents([.year, .month], from: selectedDate)
-            let monthStart = calendar.date(from: components)!
-            let monthEnd = calendar.date(byAdding: DateComponents(month: 1, day: -1), to: monthStart)!
-            return (monthStart, monthEnd)
-            
-        case .year:
-            // 年: 从1月1日到12月31日
-            let year = calendar.component(.year, from: selectedDate)
-            var startComponents = DateComponents()
-            startComponents.year = year
-            startComponents.month = 1
-            startComponents.day = 1
-            let yearStart = calendar.date(from: startComponents)!
-            
-            var endComponents = DateComponents()
-            endComponents.year = year
-            endComponents.month = 12
-            endComponents.day = 31
-            let yearEnd = calendar.date(from: endComponents)!
-            
-            return (yearStart, yearEnd)
-        }
+        selectedPeriod.range(containing: selectedDate)
     }
-    
+
     // MARK: - Methods
     
     /// 移动到上一个周期

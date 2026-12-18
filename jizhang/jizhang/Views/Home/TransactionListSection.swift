@@ -55,6 +55,10 @@ struct TransactionListSection: View {
 struct SectionHeader: View {
     let date: Date
     let transactions: [Transaction]
+
+    private var currencyCode: String {
+        transactions.first?.ledger?.currencyCode ?? AppConstants.defaultCurrencyCode
+    }
     
     private var dayTotal: Decimal {
         transactions.reduce(0) { total, transaction in
@@ -80,13 +84,13 @@ struct SectionHeader: View {
             
             Group {
                 if dayTotal > 0 {
-                    Text("+\(dayTotal.toCurrencyString())")
+                    Text("+\(dayTotal.toCurrencyString(currencyCode: currencyCode))")
                         .foregroundStyle(Color.incomeGreen)
                 } else if dayTotal < 0 {
-                    Text(dayTotal.toCurrencyString())
+                    Text(dayTotal.toCurrencyString(currencyCode: currencyCode))
                         .foregroundStyle(Color.expenseRed)
                 } else {
-                    Text("¥0.00")
+                    Text(Decimal.zero.toCurrencyString(currencyCode: currencyCode))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -157,14 +161,14 @@ struct TransactionRow: View {
     private var displayTitle: String {
         switch transaction.type {
         case .expense, .income:
-            return transaction.category?.name ?? "未分类"
+            return transaction.category?.name ?? AppLocalization.string("未分类")
         case .transfer:
             if let from = transaction.fromAccount, let to = transaction.toAccount {
                 return "\(from.name) → \(to.name)"
             }
-            return "转账"
+            return AppLocalization.string("转账")
         case .adjustment:
-            return "余额调整"
+            return AppLocalization.string("余额调整")
         }
     }
     

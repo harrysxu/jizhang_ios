@@ -20,7 +20,7 @@ enum SubscriptionStatus: Equatable {
         case .free:
             return false
         case .premium(let expiresAt):
-            return expiresAt.map { $0 > Date() } ?? true
+            return expiresAt.map { $0 > Date() } ?? false
         case .lifetime:
             return true
         }
@@ -29,11 +29,11 @@ enum SubscriptionStatus: Equatable {
     var displayName: String {
         switch self {
         case .free:
-            return "免费版"
+            return AppLocalization.string("免费版")
         case .premium:
-            return "高级版"
+            return AppLocalization.string(isPremium ? "高级版" : "免费版")
         case .lifetime:
-            return "终身版"
+            return AppLocalization.string("终身版")
         }
     }
 }
@@ -55,28 +55,32 @@ enum PremiumFeature: String, CaseIterable {
     var description: String {
         switch self {
         case .accountManagement:
-            return "自定义账户，管理多个银行卡、现金等"
+            return AppLocalization.string("自定义账户，管理多个银行卡、现金等")
         case .categoryManagement:
-            return "自定义收支分类，个性化记账"
+            return AppLocalization.string("自定义收支分类，个性化记账")
         case .budgetManagement:
-            return "免费创建 1 个预算，高级版解锁无限预算、结转、预测和提醒"
+            return AppLocalization.string("每本可免费创建 1 个基础预算，高级版支持更多预算和结转")
         case .exportData:
-            return "导出CSV数据，备份或分析"
+            return AppLocalization.string("导出 CSV，可用 Excel 打开")
         case .exportLedger:
-            return "将账本数据导出为备份文件"
+            return AppLocalization.string("将账本数据导出为备份文件")
         case .importLedger:
-            return "从备份文件导入账本数据"
+            return AppLocalization.string("从备份文件导入账本数据")
         case .deleteLedger:
-            return "删除不需要的账本"
+            return AppLocalization.string("删除不需要的账本")
         case .resetLedger:
-            return "重置账本数据"
+            return AppLocalization.string("重置账本数据")
         case .comparisonReport:
-            return "月度/年度对比分析"
+            return AppLocalization.string("月度/年度对比分析")
         case .trendReport:
-            return "净资产趋势分析"
+            return AppLocalization.string("净资产趋势分析")
         case .accountStatistics:
-            return "账户收支统计"
+            return AppLocalization.string("账户收支统计")
         }
+    }
+
+    var displayName: String {
+        AppLocalization.string(rawValue)
     }
     
     var iconName: String {
@@ -107,386 +111,184 @@ enum PremiumFeature: String, CaseIterable {
     }
 }
 
-/// 订阅管理器
+enum PurchaseOutcome: Equatable {
+    case success
+    case cancelled
+    case pending
+    case failed(String)
+}
+
+/// 所有授权决定来自 StoreKit 当前已验证权益，不从 App Group 字符串推断。
+@MainActor
 @Observable
-class SubscriptionManager {
-    
-    // MARK: - Debug Settings
-    
-    // MARK: - Properties
-    
-    /// 当前订阅状态
-    private(set) var subscriptionStatus: SubscriptionStatus = .free
-    
-    /// 可用的产品列表
+final class SubscriptionManager {
+    private(set) var subscriptionStatus: SubscriptionStatus
     private(set) var availableProducts: [Product] = []
-    
-    /// 是否正在加载产品
-    private(set) var isLoadingProducts: Bool = false
-    
-    /// 是否正在购买
-    private(set) var isPurchasing: Bool = false
-    
-    /// 错误信息
-    private(set) var errorMessage: String?
-    
-    /// 产品ID集合
-    private let productIDs: Set<String> = [
-        SubscriptionProducts.monthlyID,
-        SubscriptionProducts.yearlyID,
-        SubscriptionProducts.lifetimeID
-    ]
-    
-    /// 交易监听任务
-    private var transactionListener: Task<Void, Error>?
-    
-    // MARK: - Initialization
-    
-    init(
-        startStoreKit: Bool = true,
-        initialStatus: SubscriptionStatus = .free
-    ) {
+    private(set) var isLoadingProducts = false
+    private(set) var isPurchasing = false
+    private let storeKitEnabled: Bool
+    @ObservationIgnored private var transactionListener: Task<Void, Never>?
+    @ObservationIgnored private var expiryCheck: Task<Void, Never>?
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
+
+    init(startStoreKit: Bool = true, initialStatus: SubscriptionStatus = .free) {
         subscriptionStatus = initialStatus
+        storeKitEnabled = startStoreKit
         guard startStoreKit else { return }
-        // 启动交易监听
-        transactionListener = listenForTransactions()
-        
-        // 加载产品和检查订阅状态
-        Task {
-            await loadProducts()
-            await updateSubscriptionStatus()
+
+        transactionListener = Task { [weak self] in
+            for await result in StoreKit.Transaction.updates {
+                guard let self else { return }
+                guard case .verified(let transaction) = result,
+                      SubscriptionProducts.allProductIDs.contains(transaction.productID) else { continue }
+                await self.refreshStatus()
+                await transaction.finish()
+            }
         }
+        // 离线也先读取 StoreKit 的本机交易，不等待商品请求。
+        Task { await refreshStatus() }
     }
-    
+
     deinit {
         transactionListener?.cancel()
+        expiryCheck?.cancel()
     }
-    
-    // MARK: - Public Methods
-    
-    /// 检查是否有权限使用某功能
+
     func hasAccess(to feature: PremiumFeature) -> Bool {
-        if feature == .budgetManagement {
-            return true
-        }
+        feature == .budgetManagement || hasPremiumAccess
+    }
 
-#if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--premium") {
-            return true
-        }
-#endif
-
+    var hasPremiumAccess: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--premium") { return true }
+        #endif
         return subscriptionStatus.isPremium
     }
-    
-    /// 购买产品
-    @MainActor
-    func purchase(_ product: Product) async -> Bool {
+
+    func purchase(_ product: Product) async -> PurchaseOutcome {
+        guard storeKitEnabled, !isPurchasing, availableProducts.contains(where: { $0.id == product.id }) else {
+            return .failed(AppLocalization.string("方案暂不可用，请刷新后重试。"))
+        }
         isPurchasing = true
-        errorMessage = nil
-        
+        defer { isPurchasing = false }
+
         do {
-            let result = try await product.purchase()
-            
-            switch result {
-            case .success(let verification):
-                // 验证交易
-                let transaction = try checkVerified(verification)
-                
-                // 更新订阅状态
-                await updateSubscriptionStatus()
-                
-                // 完成交易
-                await transaction.finish()
-                
-                isPurchasing = false
-                return true
-                
-            case .userCancelled:
-                isPurchasing = false
-                return false
-                
-            case .pending:
-                // 交易等待审批（如家长控制）
-                isPurchasing = false
-                errorMessage = "购买正在等待审批"
-                return false
-                
-            @unknown default:
-                isPurchasing = false
-                return false
-            }
-        } catch {
-            isPurchasing = false
-            errorMessage = "购买失败: \(error.localizedDescription)"
-            return false
-        }
-    }
-    
-    /// 恢复购买
-    @MainActor
-    func restorePurchases() async -> Bool {
-        isPurchasing = true
-        errorMessage = nil
-        
-        do {
-            // 同步App Store的购买记录
-            try await AppStore.sync()
-            
-            // 更新订阅状态
-            await updateSubscriptionStatus()
-            
-            isPurchasing = false
-            
-            // 检查是否成功恢复
-            if subscriptionStatus.isPremium {
-                return true
-            } else {
-                errorMessage = "没有找到可恢复的购买记录"
-                return false
-            }
-        } catch {
-            isPurchasing = false
-            errorMessage = "恢复失败: \(error.localizedDescription)"
-            return false
-        }
-    }
-    
-    /// 刷新订阅状态
-    @MainActor
-    func refreshStatus() async {
-        await updateSubscriptionStatus()
-    }
-    
-    // MARK: - Product Helpers
-    
-    /// 获取月订阅产品
-    var monthlyProduct: Product? {
-        availableProducts.first { $0.id == SubscriptionProducts.monthlyID }
-    }
-    
-    /// 获取年订阅产品
-    var yearlyProduct: Product? {
-        availableProducts.first { $0.id == SubscriptionProducts.yearlyID }
-    }
-    
-    /// 获取买断产品
-    var lifetimeProduct: Product? {
-        availableProducts.first { $0.id == SubscriptionProducts.lifetimeID }
-    }
-    
-    // MARK: - Private Methods
-    
-    /// 加载产品
-    @MainActor
-    private func loadProducts() async {
-        isLoadingProducts = true
-        
-        do {
-            let products = try await Product.products(for: productIDs)
-            availableProducts = products.sorted { product1, product2 in
-                // 按价格排序：月 < 年 < 买断
-                product1.price < product2.price
-            }
-        } catch {
-            errorMessage = "加载产品失败: \(error.localizedDescription)"
-        }
-        
-        isLoadingProducts = false
-    }
-    
-    /// 更新订阅状态
-    @MainActor
-    private func updateSubscriptionStatus() async {
-        // 检查当前的权益
-        var hasLifetime = false
-        var subscriptionExpiry: Date? = nil
-        
-        for await result in StoreKit.Transaction.currentEntitlements {
-            do {
-                let transaction = try checkVerified(result)
-                
-                switch transaction.productID {
-                case SubscriptionProducts.lifetimeID:
-                    // 买断
-                    hasLifetime = true
-                    
-                case SubscriptionProducts.monthlyID, SubscriptionProducts.yearlyID:
-                    // 订阅 - 检查过期时间
-                    if let expirationDate = transaction.expirationDate {
-                        if subscriptionExpiry == nil || expirationDate > subscriptionExpiry! {
-                            subscriptionExpiry = expirationDate
-                        }
-                    }
-                    
-                default:
-                    break
+            switch try await product.purchase() {
+            case .success(.verified(let transaction)):
+                guard transaction.productID == product.id, transaction.revocationDate == nil,
+                      !transaction.isUpgraded else {
+                    return .failed(AppLocalization.string("交易已失效，请检查或恢复购买。"))
                 }
-            } catch {
-                // 验证失败，跳过
+                guard await confirmEntitlement() else {
+                    // 暂不结束尚未交付的交易，以便 StoreKit 监听器重试。
+                    return .failed(AppLocalization.string("暂未确认有效权益，请稍后恢复购买。"))
+                }
+                await transaction.finish()
+                return .success
+            case .success(.unverified):
+                return .failed(AppLocalization.string("交易验证失败，请稍后恢复购买。"))
+            case .userCancelled:
+                return .cancelled
+            case .pending:
+                return .pending
+            @unknown default:
+                return .failed(AppLocalization.string("暂时无法确认购买结果。"))
+            }
+        } catch StoreKitError.userCancelled {
+            return .cancelled
+        } catch {
+            return .failed(AppLocalization.string("购买未完成，请检查网络或稍后恢复购买。"))
+        }
+    }
+
+    func restorePurchases() async -> PurchaseOutcome {
+        guard storeKitEnabled, !isPurchasing else { return .failed(AppLocalization.string("暂时无法恢复购买。")) }
+        isPurchasing = true
+        defer { isPurchasing = false }
+        do {
+            try await AppStore.sync()
+            return await confirmEntitlement() ? .success : .failed(AppLocalization.string("没有找到可恢复的有效购买。"))
+        } catch StoreKitError.userCancelled {
+            return .cancelled
+        } catch {
+            return .failed(AppLocalization.string("恢复未完成，请检查网络和 Apple 账户后重试。"))
+        }
+    }
+
+    // 在购买回调或同步完成的瞬间，currentEntitlements 仍可能是上一个快照。
+    private func confirmEntitlement() async -> Bool {
+        await refreshStatus()
+        for delay in [100, 300, 600] where !subscriptionStatus.isPremium {
+            try? await Task.sleep(for: .milliseconds(delay))
+            await refreshStatus()
+        }
+        return subscriptionStatus.isPremium
+    }
+
+    func loadProducts() async {
+        guard storeKitEnabled, !isLoadingProducts else { return }
+        isLoadingProducts = true
+        defer { isLoadingProducts = false }
+        do {
+            availableProducts = try await Product.products(for: SubscriptionProducts.allProductIDs)
+        } catch {
+            availableProducts = []
+        }
+    }
+
+    var monthlyProduct: Product? { availableProducts.first { $0.id == SubscriptionProducts.monthlyID } }
+    var yearlyProduct: Product? { availableProducts.first { $0.id == SubscriptionProducts.yearlyID } }
+    var lifetimeProduct: Product? { availableProducts.first { $0.id == SubscriptionProducts.lifetimeID } }
+
+    func refreshStatus() async {
+        guard storeKitEnabled else { return }
+        // 购买、恢复、交易监听和前台刷新可能同时发起。依次取快照，
+        // 让每个调用方都等到自己的查询完成，再决定是否进入高级功能。
+        let previous = refreshTask
+        let next = Task<Void, Never> { [weak self] in
+            await previous?.value
+            await self?.readEntitlements()
+        }
+        refreshTask = next
+        await next.value
+    }
+
+    private func readEntitlements() async {
+        var latestExpiry: Date?
+        var hasLifetime = false
+        for await result in StoreKit.Transaction.currentEntitlements {
+            guard case .verified(let transaction) = result,
+                  transaction.revocationDate == nil, !transaction.isUpgraded else { continue }
+            switch transaction.productID {
+            case SubscriptionProducts.lifetimeID:
+                hasLifetime = true
+            case SubscriptionProducts.monthlyID, SubscriptionProducts.yearlyID:
+                guard var expiry = transaction.expirationDate else { continue }
+                if expiry <= Date(),
+                   let status = await transaction.subscriptionStatus,
+                   status.state == .inGracePeriod,
+                   case .verified(let renewal) = status.renewalInfo,
+                   let graceEnd = renewal.gracePeriodExpirationDate {
+                    expiry = graceEnd
+                }
+                if expiry > (latestExpiry ?? .distantPast) { latestExpiry = expiry }
+            default:
                 continue
             }
         }
-        
-        // 确定最终状态
+
+        expiryCheck?.cancel()
         if hasLifetime {
             subscriptionStatus = .lifetime
-        } else if let expiry = subscriptionExpiry, expiry > Date() {
+        } else if let expiry = latestExpiry, expiry > Date() {
             subscriptionStatus = .premium(expiresAt: expiry)
+            expiryCheck = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(max(0, expiry.timeIntervalSinceNow)))
+                guard !Task.isCancelled else { return }
+                await self?.refreshStatus()
+            }
         } else {
             subscriptionStatus = .free
-        }
-        
-        // 保存状态到 UserDefaults（用于快速启动时的状态判断）
-        saveStatusToCache()
-    }
-    
-    /// 监听交易更新
-    private func listenForTransactions() -> Task<Void, Error> {
-        return Task.detached { [weak self] in
-            for await result in StoreKit.Transaction.updates {
-                guard let self = self else { continue }
-                do {
-                    let transaction = try await self.checkVerifiedInBackground(result)
-                    
-                    // 更新订阅状态
-                    await self.updateSubscriptionStatus()
-                    
-                    // 完成交易
-                    await transaction?.finish()
-                } catch {
-                    // 验证失败
-                    continue
-                }
-            }
-        }
-    }
-    
-    /// 验证交易（后台线程版本）
-    private func checkVerifiedInBackground(_ result: VerificationResult<StoreKit.Transaction>) async throws -> StoreKit.Transaction? {
-        switch result {
-        case .unverified:
-            throw StoreError.failedVerification
-        case .verified(let safe):
-            return safe
-        }
-    }
-    
-    /// 验证交易
-    private func checkVerified(_ result: VerificationResult<StoreKit.Transaction>) throws -> StoreKit.Transaction {
-        switch result {
-        case .unverified:
-            throw StoreError.failedVerification
-        case .verified(let safe):
-            return safe
-        }
-    }
-    
-    /// 保存状态到缓存
-    private func saveStatusToCache() {
-        let defaults = UserDefaults(suiteName: AppConstants.appGroupIdentifier)
-        
-        switch subscriptionStatus {
-        case .free:
-            defaults?.set("free", forKey: "subscriptionStatus")
-            defaults?.removeObject(forKey: "subscriptionExpiry")
-            
-        case .premium(let expiresAt):
-            defaults?.set("premium", forKey: "subscriptionStatus")
-            if let expiry = expiresAt {
-                defaults?.set(expiry, forKey: "subscriptionExpiry")
-            }
-            
-        case .lifetime:
-            defaults?.set("lifetime", forKey: "subscriptionStatus")
-            defaults?.removeObject(forKey: "subscriptionExpiry")
-        }
-    }
-    
-    /// 从缓存加载状态（快速启动用）
-    func loadStatusFromCache() {
-        let defaults = UserDefaults(suiteName: AppConstants.appGroupIdentifier)
-        let status = defaults?.string(forKey: "subscriptionStatus") ?? "free"
-        
-        switch status {
-        case "lifetime":
-            subscriptionStatus = .lifetime
-        case "premium":
-            let expiry = defaults?.object(forKey: "subscriptionExpiry") as? Date
-            if let expiry = expiry, expiry > Date() {
-                subscriptionStatus = .premium(expiresAt: expiry)
-            } else {
-                subscriptionStatus = .free
-            }
-        default:
-            subscriptionStatus = .free
-        }
-    }
-    
-    // MARK: - Debug Methods
-    
-    #if DEBUG
-    /// 清除本地缓存的订阅状态（用于测试）
-    /// 注意：这只会清除本地缓存，不会删除App Store的购买记录
-    /// 要重新测试购买流程，需要在沙盒测试环境中删除测试账号的订阅
-    func clearLocalSubscriptionCache() {
-        let defaults = UserDefaults(suiteName: AppConstants.appGroupIdentifier)
-        defaults?.removeObject(forKey: "subscriptionStatus")
-        defaults?.removeObject(forKey: "subscriptionExpiry")
-        subscriptionStatus = .free
-        print("✅ 已清除本地订阅缓存")
-    }
-    
-    /// 打印当前订阅状态的详细信息（用于调试）
-    func printSubscriptionDetails() async {
-        print("\n=== 订阅状态详情 ===")
-        print("当前状态: \(subscriptionStatus)")
-        
-        print("\n当前权益列表:")
-        for await result in StoreKit.Transaction.currentEntitlements {
-            do {
-                let transaction = try checkVerified(result)
-                print("- 产品ID: \(transaction.productID)")
-                print("  购买日期: \(transaction.purchaseDate)")
-                if let expirationDate = transaction.expirationDate {
-                    print("  过期日期: \(expirationDate)")
-                    print("  是否已过期: \(expirationDate <= Date())")
-                } else {
-                    print("  过期日期: 无（买断产品）")
-                }
-                print("  交易ID: \(transaction.id)")
-                print("")
-            } catch {
-                print("- 验证失败: \(error)")
-            }
-        }
-        
-        print("可用产品:")
-        for product in availableProducts {
-            print("- \(product.displayName): \(product.displayPrice)")
-            print("  ID: \(product.id)")
-        }
-        
-        print("===================\n")
-    }
-    #endif
-}
-
-// MARK: - Store Errors
-
-enum StoreError: Error, LocalizedError {
-    case failedVerification
-    case productNotFound
-    case purchaseFailed
-    
-    var errorDescription: String? {
-        switch self {
-        case .failedVerification:
-            return "交易验证失败"
-        case .productNotFound:
-            return "未找到产品"
-        case .purchaseFailed:
-            return "购买失败"
         }
     }
 }

@@ -18,8 +18,8 @@ enum ReportType {
     
     var displayName: String {
         switch self {
-        case .income: return "收入"
-        case .expense: return "支出"
+        case .income: return AppLocalization.string("收入")
+        case .expense: return AppLocalization.string("支出")
         }
     }
 }
@@ -206,14 +206,18 @@ class ReportViewModel: ObservableObject {
     ) async {
         let calendar = Calendar.current
         
-        // 计算上月日期范围
-        let previousMonthStart = calendar.date(byAdding: .month, value: -1, to: currentRange.start)!
-        let previousMonthEnd = calendar.date(byAdding: .month, value: -1, to: currentRange.end)!
-        
-        // 计算去年同期日期范围
-        let lastYearStart = calendar.date(byAdding: .year, value: -1, to: currentRange.start)!
-        let lastYearEnd = calendar.date(byAdding: .year, value: -1, to: currentRange.end)!
-        
+        // 整月对比按自然月取边界，避免 2 月倒推时遗漏 1 月 30、31 日。
+        let month = ReportPeriod.month.range(containing: currentRange.start)
+        let fullMonth = currentRange.start == month.start && currentRange.end == month.end
+        func previousRange(_ unit: Calendar.Component) -> (start: Date, end: Date) {
+            let start = calendar.date(byAdding: unit, value: -1, to: currentRange.start) ?? currentRange.start
+            if fullMonth { return ReportPeriod.month.range(containing: start) }
+            let end = calendar.date(byAdding: unit, value: -1, to: currentRange.end) ?? currentRange.end
+            return (start, end)
+        }
+        let (previousMonthStart, previousMonthEnd) = previousRange(.month)
+        let (lastYearStart, lastYearEnd) = previousRange(.year)
+
         // 筛选各周期的交易
         let currentTransactions = allTransactions.filter {
             $0.date >= currentRange.start && $0.date <= currentRange.end

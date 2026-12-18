@@ -22,7 +22,7 @@ struct LargeWidgetView: View {
                         .font(.subheadline)
                         .fontWeight(.semibold)
                         .foregroundStyle(.primary)
-                    
+
                     Text(data.ledgerName)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -43,12 +43,12 @@ struct LargeWidgetView: View {
             HStack(spacing: 12) {
                 // 支出
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("¥\(formattedAmount(data.monthExpense))")
+                    Text(formattedAmount(data.monthExpense))
                         .font(.system(size: 20, weight: .bold, design: .rounded))
                         .foregroundStyle(.red)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    
+                        .minimumScaleFactor(0.5)
+
                     Text("支出")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -57,11 +57,11 @@ struct LargeWidgetView: View {
                 
                 // 收入
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("¥\(formattedAmount(data.monthIncome))")
+                    Text(formattedAmount(data.monthIncome))
                         .font(.system(size: 20, weight: .bold, design: .rounded))
                         .foregroundStyle(.green)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .minimumScaleFactor(0.5)
                     
                     Text("收入")
                         .font(.caption2)
@@ -72,11 +72,11 @@ struct LargeWidgetView: View {
                 // 结余
                 VStack(alignment: .leading, spacing: 2) {
                     let balance = data.monthIncome - data.monthExpense
-                    Text("¥\(formattedAmount(abs(balance)))")
+                    Text(formattedAmount(balance))
                         .font(.system(size: 20, weight: .bold, design: .rounded))
                         .foregroundStyle(balance >= 0 ? .green : .red)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .minimumScaleFactor(0.5)
                     
                     HStack(spacing: 2) {
                         Text("结余")
@@ -128,7 +128,7 @@ struct LargeWidgetView: View {
                 } else {
                     VStack(spacing: 6) {
                         ForEach(data.recentTransactions.prefix(3)) { transaction in
-                            LargeTransactionRowView(transaction: transaction)
+                            LargeTransactionRowView(transaction: transaction, currencyCode: data.currencyCode)
                         }
                     }
                 }
@@ -137,41 +137,22 @@ struct LargeWidgetView: View {
             Spacer(minLength: 0)
             
             // 底部: 快速记账按钮 (iOS 17+ 交互式Widget)
-            if #available(iOS 17.0, *) {
-                Button(intent: AddTransactionIntent()) {
-                    HStack {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.callout)
-                        
-                        Text("记一笔")
-                            .font(.subheadline)
-                            .fontWeight(.semibold)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .background(Color.blue)
-                    .foregroundStyle(.white)
-                    .cornerRadius(10)
+            Button(intent: AddTransactionIntent()) {
+                HStack {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.callout)
+
+                    Text("记一笔")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
                 }
-                .buttonStyle(.plain)
-            } else {
-                // iOS 17以下显示提示文字
-                Link(destination: URL(string: "jizhang://add-transaction")!) {
-                    HStack {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.callout)
-                        
-                        Text("打开App记账")
-                            .font(.subheadline)
-                            .fontWeight(.semibold)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .background(Color.blue)
-                    .foregroundStyle(.white)
-                    .cornerRadius(10)
-                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .background(Color.blue)
+                .foregroundStyle(.white)
+                .cornerRadius(10)
             }
+            .buttonStyle(.plain)
         }
         .padding(.horizontal, 16)
         .padding(.top, 16)
@@ -185,12 +166,7 @@ struct LargeWidgetView: View {
     
     /// 格式化金额
     private func formattedAmount(_ amount: Decimal) -> String {
-        let nsNumber = amount as NSDecimalNumber
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = 0
-        formatter.maximumFractionDigits = 2
-        return formatter.string(from: nsNumber) ?? "0"
+        amount.toCurrencyString(currencyCode: data.currencyCode)
     }
 }
 
@@ -198,15 +174,14 @@ struct LargeWidgetView: View {
 
 struct LargeTransactionRowView: View {
     let transaction: WidgetTransaction
+    let currencyCode: String
     
     private var amountColor: Color {
         transaction.type == "expense" ? .red : .green
     }
     
     private var timeString: String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: transaction.date)
+        transaction.date.formatted(date: .omitted, time: .shortened)
     }
     
     var body: some View {
@@ -241,7 +216,7 @@ struct LargeTransactionRowView: View {
             Spacer()
             
             // 金额
-            Text(transaction.displayAmount)
+            Text(transaction.displayAmount(currencyCode: currencyCode))
                 .font(.subheadline)
                 .fontWeight(.semibold)
                 .foregroundStyle(amountColor)
@@ -270,16 +245,16 @@ struct LargeTransactionRowView: View {
                 WidgetTransaction(
                     id: UUID(),
                     amount: 45.00,
-                    categoryName: "午餐",
+                    categoryName: WidgetLocalization.string("午餐"),
                     categoryIcon: "fork.knife",
                     date: Date(),
                     type: "expense",
-                    note: "公司食堂"
+                    note: WidgetLocalization.string("公司食堂")
                 ),
                 WidgetTransaction(
                     id: UUID(),
                     amount: 12.50,
-                    categoryName: "交通",
+                    categoryName: WidgetLocalization.string("交通"),
                     categoryIcon: "bus",
                     date: Date().addingTimeInterval(-3600),
                     type: "expense",
@@ -288,16 +263,16 @@ struct LargeTransactionRowView: View {
                 WidgetTransaction(
                     id: UUID(),
                     amount: 85.00,
-                    categoryName: "购物",
+                    categoryName: WidgetLocalization.string("购物"),
                     categoryIcon: "cart",
                     date: Date().addingTimeInterval(-7200),
                     type: "expense",
-                    note: "超市采购"
+                    note: WidgetLocalization.string("超市采购")
                 ),
                 WidgetTransaction(
                     id: UUID(),
                     amount: 50.00,
-                    categoryName: "兼职",
+                    categoryName: WidgetLocalization.string("兼职"),
                     categoryIcon: "dollarsign.circle",
                     date: Date().addingTimeInterval(-10800),
                     type: "income",
@@ -306,15 +281,15 @@ struct LargeTransactionRowView: View {
                 WidgetTransaction(
                     id: UUID(),
                     amount: 28.00,
-                    categoryName: "餐饮",
+                    categoryName: WidgetLocalization.string("餐饮"),
                     categoryIcon: "fork.knife",
                     date: Date().addingTimeInterval(-14400),
                     type: "expense",
-                    note: "晚餐"
+                    note: WidgetLocalization.string("晚餐")
                 )
             ],
             lastUpdateTime: Date(),
-            ledgerName: "我的账本"
+            ledgerName: WidgetLocalization.string("我的账本")
         )
     )
 }

@@ -82,42 +82,42 @@ class TestDataGenerator {
     
     /// 为指定账本生成测试数据
     func generateTestData(for ledger: Ledger) async throws {
-        progressHandler?(0.0, "开始生成测试数据...")
+        progressHandler?(0.0, AppLocalization.string("开始生成测试数据..."))
         
         // 1. 生成账户 (20%)
-        progressHandler?(0.05, "正在生成账户...")
+        progressHandler?(0.05, AppLocalization.string("正在生成账户..."))
         let accounts = try generateAccounts(for: ledger)
         
-        progressHandler?(0.20, "账户生成完成，共 \(accounts.count) 个")
+        progressHandler?(0.20, AppLocalization.format("账户生成完成，共 %lld 个", Int64(accounts.count)))
         
         // 2. 确保分类存在 (30%)
-        progressHandler?(0.25, "检查分类...")
+        progressHandler?(0.25, AppLocalization.string("检查分类..."))
         ensureCategoriesExist(for: ledger)
         
-        progressHandler?(0.30, "分类检查完成")
+        progressHandler?(0.30, AppLocalization.string("分类检查完成"))
         
         // 3. 生成交易 (80%)
-        progressHandler?(0.35, "正在生成交易...")
+        progressHandler?(0.35, AppLocalization.string("正在生成交易..."))
         let transactionCount = try await generateTransactions(for: ledger, accounts: accounts)
         
-        progressHandler?(0.80, "交易生成完成，共 \(transactionCount) 笔")
+        progressHandler?(0.80, AppLocalization.format("交易生成完成，共 %lld 笔", Int64(transactionCount)))
         
         // 4. 生成预算 (95%)
-        progressHandler?(0.85, "正在生成预算...")
+        progressHandler?(0.85, AppLocalization.string("正在生成预算..."))
         let budgetCount = try generateBudgets(for: ledger)
         
-        progressHandler?(0.95, "预算生成完成，共 \(budgetCount) 个")
+        progressHandler?(0.95, AppLocalization.format("预算生成完成，共 %lld 个", Int64(budgetCount)))
         
         // 5. 保存数据
-        progressHandler?(0.98, "正在保存数据...")
+        progressHandler?(0.98, AppLocalization.string("正在保存数据..."))
         try modelContext.save()
         
-        progressHandler?(1.0, "测试数据生成完成！")
+        progressHandler?(1.0, AppLocalization.string("测试数据生成完成！"))
     }
     
     /// 为新账本生成完整测试数据（包括账本创建）
     func createLedgerWithTestData(name: String) async throws -> Ledger {
-        progressHandler?(0.0, "正在创建账本...")
+        progressHandler?(0.0, AppLocalization.string("正在创建账本..."))
         
         // 创建账本
         let ledger = Ledger(
@@ -131,7 +131,7 @@ class TestDataGenerator {
         // 创建默认分类
         ledger.createDefaultCategories()
         
-        progressHandler?(0.05, "账本创建完成")
+        progressHandler?(0.05, AppLocalization.string("账本创建完成"))
         
         // 生成测试数据
         try await generateTestData(for: ledger)
@@ -162,7 +162,7 @@ class TestDataGenerator {
         for (index, template) in selectedTemplates.enumerated() {
             let account = Account(
                 ledger: ledger,
-                name: template.0,
+                name: AppLocalization.string(template.0),
                 type: template.1,
                 balance: template.2,
                 colorHex: template.3,
@@ -196,10 +196,10 @@ class TestDataGenerator {
     /// 设置快速选择分类
     private func setupQuickSelectCategories(for ledger: Ledger) {
         // 常用的支出分类名称（子分类）
-        let quickSelectExpenseNames = ["早餐", "午餐", "晚餐", "地铁公交", "打车", "日用品", "水果零食"]
+        let quickSelectExpenseNames = ["早餐", "午餐", "晚餐", "地铁公交", "打车", "日用品", "水果零食"].map { AppLocalization.string($0) }
         
         // 常用的收入分类名称
-        let quickSelectIncomeNames = ["工资", "奖金"]
+        let quickSelectIncomeNames = ["工资", "奖金"].map { AppLocalization.string($0) }
         
         for category in (ledger.categories ?? []) {
             if category.type == .expense && quickSelectExpenseNames.contains(category.name) {
@@ -273,7 +273,7 @@ class TestDataGenerator {
             // 更新进度
             let progress = 0.35 + (Double(dayOffset) / Double(dayCount)) * 0.45
             if dayOffset % 10 == 0 {
-                progressHandler?(progress, "正在生成第 \(dayOffset + 1) 天的交易...")
+                progressHandler?(progress, AppLocalization.format("正在生成第 %lld 天的交易...", Int64(dayOffset + 1)))
             }
         }
         
@@ -357,7 +357,7 @@ class TestDataGenerator {
             type: .transfer,
             fromAccount: fromAccount,
             toAccount: toAccount,
-            note: "转账"
+            note: AppLocalization.string("转账")
         )
         
         modelContext.insert(transaction)
@@ -395,6 +395,11 @@ class TestDataGenerator {
     
     // MARK: - Random Data Helpers
     
+    // Keep source keys unique even if several translations use the same wording.
+    private func sample<Value>(_ values: [String: Value], named name: String) -> Value? {
+        values[name] ?? values.first { AppLocalization.string($0.key) == name }?.value
+    }
+
     /// 随机支出金额
     private func randomExpenseAmount(for categoryName: String) -> Decimal {
         let ranges: [String: ClosedRange<Int>] = [
@@ -421,7 +426,7 @@ class TestDataGenerator {
             "烟酒": 30...200,
         ]
         
-        let range = ranges[categoryName] ?? 10...500
+        let range = sample(ranges, named: categoryName) ?? 10...500
         return Decimal(Int.random(in: range))
     }
     
@@ -436,7 +441,7 @@ class TestDataGenerator {
             "红包": 10...500,
         ]
         
-        let range = ranges[categoryName] ?? 100...2000
+        let range = sample(ranges, named: categoryName) ?? 100...2000
         return Decimal(Int.random(in: range))
     }
     
@@ -450,7 +455,7 @@ class TestDataGenerator {
             "住房": 2000...6000,
         ]
         
-        let range = amounts[categoryName] ?? 500...2000
+        let range = sample(amounts, named: categoryName) ?? 500...2000
         return Decimal(Int.random(in: range))
     }
     
@@ -463,8 +468,8 @@ class TestDataGenerator {
             "娱乐": ["电影", "KTV", "游戏", "演出", nil].compactMap { $0 },
         ]
         
-        if let categoryNotes = notes[categoryName], Bool.random() {
-            return categoryNotes.randomElement()
+        if let categoryNotes = sample(notes, named: categoryName), Bool.random() {
+            return categoryNotes.randomElement().map { AppLocalization.string($0) }
         }
         return nil
     }
@@ -477,8 +482,8 @@ class TestDataGenerator {
             "投资收益": ["股票收益", "基金分红", "利息"],
         ]
         
-        if let categoryNotes = notes[categoryName], Bool.random() {
-            return categoryNotes.randomElement()
+        if let categoryNotes = sample(notes, named: categoryName), Bool.random() {
+            return categoryNotes.randomElement().map { AppLocalization.string($0) }
         }
         return nil
     }

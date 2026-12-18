@@ -10,6 +10,10 @@ import SwiftUI
 struct BudgetCardView: View {
     let budget: Budget
     var onTap: (() -> Void)? = nil
+
+    private var currencyCode: String {
+        budget.ledger?.currencyCode ?? AppConstants.defaultCurrencyCode
+    }
     
     private var statusColor: Color {
         switch budget.status {
@@ -43,12 +47,12 @@ struct BudgetCardView: View {
                         .shadow(color: Color(hex: budget.category?.colorHex ?? "#007AFF").opacity(0.3), radius: 4, y: 2)
                         
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(budget.category?.name ?? "未分类")
+                Text(budget.category?.name ?? AppLocalization.string("未分类"))
                                 .font(.headline)
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
                             
-                            Text("预算 \((budget.amount + budget.rolloverAmount).formatAmount())")
+                            Text("预算 \((budget.amount + budget.rolloverAmount).formatAmount(currencyCode: currencyCode))")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -69,7 +73,7 @@ struct BudgetCardView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             
-                            Text(budget.usedAmount.formatAmount())
+                            Text(budget.usedAmount.formatAmount(currencyCode: currencyCode))
                                 .font(.title3)
                                 .fontWeight(.semibold)
                                 .foregroundStyle(statusColor)
@@ -80,11 +84,17 @@ struct BudgetCardView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         
                         VStack(alignment: .trailing, spacing: 4) {
-                            Text(budget.isOverBudget ? "超支" : "剩余")
+                            Group {
+                                if budget.isOverBudget {
+                                    Text("超支")
+                                } else {
+                                    Text("剩余")
+                                }
+                            }
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             
-                            Text(abs(budget.remainingAmount).formatAmount())
+                            Text(abs(budget.remainingAmount).formatAmount(currencyCode: currencyCode))
                                 .font(.title3)
                                 .fontWeight(.semibold)
                                 .foregroundStyle(budget.isOverBudget ? Color.expenseRed : .primary)
@@ -108,7 +118,7 @@ struct BudgetCardView: View {
                             Spacer()
                             
                             if budget.enableRollover && budget.rolloverAmount > 0 {
-                                Text("含结转 \(budget.rolloverAmount.formatAmount())")
+                                Text("含结转 \(budget.rolloverAmount.formatAmount(currencyCode: currencyCode))")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)

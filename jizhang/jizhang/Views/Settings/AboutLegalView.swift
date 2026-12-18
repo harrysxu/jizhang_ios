@@ -1,17 +1,23 @@
 import SwiftUI
 
 struct AboutLegalView: View {
-    private let privacyURL = URL(string: "https://harrysxu.github.io/jizhang_ios/pages/privacy-policy.html")!
-    private let termsURL = URL(string: "https://harrysxu.github.io/jizhang_ios/pages/terms-of-service.html")!
+    private let privacyURL = AppLegalLinks.privacy
+    private let termsURL = AppLegalLinks.terms
     private let eulaURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
-    private let supportURL = URL(string: "mailto:ailehuoquan@163.com?subject=简记账反馈")!
+    private var supportURL: URL {
+        var components = URLComponents()
+        components.scheme = "mailto"
+        components.path = "xuxiaolongyan@icloud.com"
+        components.queryItems = [URLQueryItem(name: "subject", value: AppLocalization.string("简记账反馈"))]
+        return components.url!
+    }
     private let projectURL = URL(string: "https://github.com/harrysxu/jizhang_ios")!
     private let phosphorURL = URL(string: "https://github.com/phosphor-icons/swift")!
 
     private var versionText: String {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "未知"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "未知"
-        return "版本 \(version)（构建 \(build)）"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? AppLocalization.string("未知")
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? AppLocalization.string("未知")
+        return AppLocalization.format("版本 %@（构建 %@）", version, build)
     }
 
     var body: some View {
@@ -38,7 +44,7 @@ struct AboutLegalView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, Spacing.l)
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("简记账，简迹，\(versionText)")
+                .accessibilityLabel(AppLocalization.format("简记账，简迹，%@", versionText))
             }
 
             Section("法律文档") {
@@ -147,15 +153,15 @@ struct AboutLegalView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(AppLocalization.string(title))
                     .foregroundStyle(Color.brandInk)
-                Text(subtitle)
+                Text(AppLocalization.string(subtitle))
                     .font(.footnote)
                     .foregroundStyle(Color.brandMuted)
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title)，\(subtitle)")
+        .accessibilityLabel(AppLocalization.format("%@，%@", AppLocalization.string(title), AppLocalization.string(subtitle)))
     }
 
     private func externalLinkRow(
@@ -175,9 +181,9 @@ struct AboutLegalView: View {
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
+                    Text(AppLocalization.string(title))
                         .foregroundStyle(Color.brandInk)
-                    Text(subtitle)
+                    Text(AppLocalization.string(subtitle))
                         .font(.footnote)
                         .foregroundStyle(Color.brandMuted)
                 }
@@ -191,7 +197,7 @@ struct AboutLegalView: View {
             }
         }
         .accessibilityIdentifier(identifier)
-        .accessibilityHint("打开外部链接")
+        .accessibilityHint(AppLocalization.string("打开外部链接"))
     }
 }
 
@@ -227,9 +233,9 @@ struct FinancialDisclaimerView: View {
 
     private func disclaimerSection(title: String, text: String) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
-            Text(title)
+            Text(AppLocalization.string(title))
                 .font(.headline)
-            Text(text)
+            Text(AppLocalization.string(text))
                 .foregroundStyle(Color.brandMuted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -268,9 +274,9 @@ struct CloudDataPolicyView: View {
 
     private func policySection(title: String, text: String) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
-            Text(title)
+            Text(AppLocalization.string(title))
                 .font(.headline)
-            Text(text)
+            Text(AppLocalization.string(text))
                 .foregroundStyle(Color.brandMuted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

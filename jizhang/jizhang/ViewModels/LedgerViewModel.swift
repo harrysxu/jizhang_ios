@@ -12,14 +12,6 @@ import Combine
 
 @MainActor
 class LedgerViewModel: ObservableObject {
-    // MARK: - Published Properties
-    
-    @Published var showLedgerForm = false
-    @Published var showLedgerPicker = false
-    @Published var selectedLedger: Ledger?
-    @Published var errorMessage: String?
-    @Published var showError = false
-    
     private let modelContext: ModelContext
     
     // MARK: - Initialization
@@ -35,8 +27,14 @@ class LedgerViewModel: ObservableObject {
         name: String,
         currencyCode: String = "CNY",
         colorHex: String,
-        iconName: String
+        iconName: String,
+        subscriptionManager: SubscriptionManager
     ) throws {
+        let ledgerCount = try modelContext.fetchCount(FetchDescriptor<Ledger>())
+        guard subscriptionManager.ledgerAccess(count: ledgerCount).canCreate else {
+            throw LedgerError.freeLimitReached
+        }
+
         // 验证名称
         guard !name.isEmpty else {
             throw LedgerError.emptyName
@@ -55,7 +53,6 @@ class LedgerViewModel: ObservableObject {
         }
         
         // 检查是否是第一个账本
-        let ledgerCount = getLedgerCount()
         let isFirstLedger = ledgerCount == 0
         
         // 创建账本
@@ -75,8 +72,13 @@ class LedgerViewModel: ObservableObject {
         createDefaultCategoriesForLedger(ledger)
         createDefaultAccountsForLedger(ledger)
         
-        // 保存所有更改
-        try modelContext.save()
+        do {
+            try modelContext.save()
+        } catch {
+            // 仅撤销本次新建的账本及其级联对象，保留其他未提交的编辑。
+            modelContext.delete(ledger)
+            throw error
+        }
     }
     
     /// 为账本创建默认分类
@@ -96,7 +98,7 @@ class LedgerViewModel: ObservableObject {
         for (index, (parentName, icon, children)) in expenseCategories.enumerated() {
             let parent = Category(
                 ledger: ledger,
-                name: parentName,
+                name: AppLocalization.string(parentName),
                 type: .expense,
                 iconName: icon,
                 sortOrder: index
@@ -106,7 +108,7 @@ class LedgerViewModel: ObservableObject {
             for (childIndex, childName) in children.enumerated() {
                 let child = Category(
                     ledger: ledger,
-                    name: childName,
+                    name: AppLocalization.string(childName),
                     type: .expense,
                     iconName: icon,
                     parent: parent,
@@ -126,7 +128,7 @@ class LedgerViewModel: ObservableObject {
         for (index, (parentName, icon, children)) in incomeCategories.enumerated() {
             let parent = Category(
                 ledger: ledger,
-                name: parentName,
+                name: AppLocalization.string(parentName),
                 type: .income,
                 iconName: icon,
                 sortOrder: expenseCategories.count + index
@@ -136,7 +138,7 @@ class LedgerViewModel: ObservableObject {
             for (childIndex, childName) in children.enumerated() {
                 let child = Category(
                     ledger: ledger,
-                    name: childName,
+                    name: AppLocalization.string(childName),
                     type: .income,
                     iconName: icon,
                     parent: parent,
@@ -151,7 +153,7 @@ class LedgerViewModel: ObservableObject {
     private func createDefaultAccountsForLedger(_ ledger: Ledger) {
         let cash = Account(
             ledger: ledger,
-            name: "现金",
+            name: AppLocalization.string("现金"),
             type: .cash,
             iconName: "banknote.fill"
         )
@@ -191,7 +193,11 @@ class LedgerViewModel: ObservableObject {
     }
     
     /// 删除账本
-    func deleteLedger(_ ledger: Ledger) throws {
+    func deleteLedger(_ ledger: Ledger, subscriptionManager: SubscriptionManager) throws {
+        guard subscriptionManager.hasAccess(to: .deleteLedger) else {
+            throw LedgerError.premiumRequired
+        }
+        try requireAnotherActiveLedger(beforeRemoving: ledger)
         // 检查是否有交易
         if !(ledger.transactions ?? []).isEmpty {
             throw LedgerError.hasTransactions
@@ -203,6 +209,7 @@ class LedgerViewModel: ObservableObject {
     
     /// 归档账本
     func archiveLedger(_ ledger: Ledger) throws {
+        try requireAnotherActiveLedger(beforeRemoving: ledger)
         ledger.isArchived = true
         try modelContext.save()
     }
@@ -237,9 +244,12 @@ class LedgerViewModel: ObservableObject {
     
     // MARK: - Helper Methods
     
-    private func getLedgerCount() -> Int {
-        let descriptor = FetchDescriptor<Ledger>()
-        return (try? modelContext.fetchCount(descriptor)) ?? 0
+    private func requireAnotherActiveLedger(beforeRemoving ledger: Ledger) throws {
+        guard !ledger.isArchived else { return }
+        let active = FetchDescriptor<Ledger>(predicate: #Predicate { !$0.isArchived })
+        guard try modelContext.fetchCount(active) > 1 else {
+            throw LedgerError.lastActiveLedger
+        }
     }
     
     /// 复制账本设置(账户和分类结构)到新账本
@@ -309,18 +319,6 @@ class LedgerViewModel: ObservableObject {
         
         try modelContext.save()
     }
-    
-    // MARK: - UI Actions
-    
-    func showCreateLedger() {
-        selectedLedger = nil
-        showLedgerForm = true
-    }
-    
-    func showEditLedger(_ ledger: Ledger) {
-        selectedLedger = ledger
-        showLedgerForm = true
-    }
 }
 
 // MARK: - LedgerError
@@ -329,15 +327,27 @@ enum LedgerError: LocalizedError {
     case emptyName
     case duplicateName
     case hasTransactions
+    case freeLimitReached
+    case premiumRequired
+    case lastActiveLedger
     
     var errorDescription: String? {
         switch self {
+        case .freeLimitReached:
+            return AppLocalization.format(
+                "免费版可创建 %lld 个账本，含默认和归档账本。已有账本可继续使用，升级后可新建更多。",
+                LedgerAccess.freeLimit
+            )
+        case .premiumRequired:
+            return AppLocalization.string("此操作需要高级版，请先检查或恢复购买。")
+        case .lastActiveLedger:
+            return AppLocalization.string("请至少保留一个活跃账本。")
         case .emptyName:
-            return "账本名称不能为空"
+            return AppLocalization.string("账本名称不能为空")
         case .duplicateName:
-            return "账本名称已存在"
+            return AppLocalization.string("账本名称已存在")
         case .hasTransactions:
-            return "账本中还有交易记录,无法删除"
+            return AppLocalization.string("账本中还有交易记录,无法删除")
         }
     }
 }

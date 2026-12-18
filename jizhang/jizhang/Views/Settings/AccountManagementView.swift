@@ -40,6 +40,10 @@ struct AccountManagementView: View {
     private var liabilityAccounts: [Account] {
         currentLedgerAccounts.filter { !$0.type.isAsset }
     }
+
+    private var currencyCode: String {
+        appState.currentLedger?.currencyCode ?? AppConstants.defaultCurrencyCode
+    }
     
     // MARK: - Body
     
@@ -105,7 +109,7 @@ struct AccountManagementView: View {
                             HStack {
                                 Text("资产账户")
                                 Spacer()
-                                Text(totalAssets.formatted(.currency(code: "CNY")))
+                                Text(totalAssets.formatted(.currency(code: currencyCode)))
                                     .font(.subheadline)
                                     .fontWeight(.semibold)
                             }
@@ -142,7 +146,7 @@ struct AccountManagementView: View {
                             HStack {
                                 Text("负债账户")
                                 Spacer()
-                                Text(totalLiabilities.formatted(.currency(code: "CNY")))
+                                Text(totalLiabilities.formatted(.currency(code: currencyCode)))
                                     .font(.subheadline)
                                     .fontWeight(.semibold)
                             }
@@ -206,7 +210,7 @@ struct AccountManagementView: View {
         // 检查是否有关联交易
         let transactionCount = (account.outgoingTransactions ?? []).count + (account.incomingTransactions ?? []).count
         if transactionCount > 0 {
-            deleteErrorMessage = "账户「\(account.name)」下有 \(transactionCount) 笔交易记录，无法删除。请先删除或转移相关交易。"
+            deleteErrorMessage = AppLocalization.format("账户「%@」下有 %lld 笔交易记录，无法删除。请先删除或转移相关交易。", account.name, transactionCount)
             showDeleteErrorAlert = true
             return
         }
@@ -216,7 +220,7 @@ struct AccountManagementView: View {
         do {
             try modelContext.save()
         } catch {
-            deleteErrorMessage = "删除失败: \(error.localizedDescription)"
+            deleteErrorMessage = AppLocalization.format("删除失败: %@", error.localizedDescription)
             showDeleteErrorAlert = true
         }
     }
@@ -252,7 +256,7 @@ private struct AccountRowView: View {
             Spacer()
             
             // 余额
-            Text(account.balance.formatAmount())
+            Text(account.balance.formatAmount(currencyCode: account.ledger?.currencyCode ?? AppConstants.defaultCurrencyCode))
                 .font(.system(size: 17, weight: .semibold, design: .rounded))
                 .foregroundColor(account.balance < 0 ? .expenseRed : .primary)
                 .monospacedDigit()

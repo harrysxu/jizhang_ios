@@ -19,10 +19,10 @@ enum TransactionType: String, Codable {
     
     var displayName: String {
         switch self {
-        case .expense: return "支出"
-        case .income: return "收入"
-        case .transfer: return "转账"
-        case .adjustment: return "调整"
+        case .expense: return AppLocalization.string("支出")
+        case .income: return AppLocalization.string("收入")
+        case .transfer: return AppLocalization.string("转账")
+        case .adjustment: return AppLocalization.string("调整")
         }
     }
     
@@ -130,15 +130,15 @@ final class Transaction {
 // MARK: - Computed Properties
 
 extension Transaction {
-    /// 显示用的金额(带符号)
+    /// The displayed value uses the currency of the transaction's ledger.
     var displayAmount: String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = 2
-        formatter.maximumFractionDigits = 2
-        
-        let amountString = formatter.string(from: amount as NSDecimalNumber) ?? "0.00"
-        
+        formattedDisplayAmount(
+            currencyCode: ledger?.currencyCode ?? primaryAccount?.ledger?.currencyCode ?? AppConstants.defaultCurrencyCode
+        )
+    }
+
+    func formattedDisplayAmount(currencyCode: String, locale: Locale = .current) -> String {
+        let amountString = amount.toCurrencyString(currencyCode: currencyCode, locale: locale)
         switch type {
         case .expense:
             return "-\(amountString)"

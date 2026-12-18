@@ -30,12 +30,9 @@ struct AddExpenseIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         // 1. 验证金额
-        guard amount > 0 else {
+        guard amount.isFinite, amount > 0 else {
             throw IntentError.invalidAmount
         }
-        
-        // 转换 Double 到 Decimal
-        let decimalAmount = Decimal(amount)
         
         // 使用与主 App 相同的无损容器工厂；打开失败时绝不创建替代空库。
         let result = try ModelContainerFactory().makeContainer(mode: .production)
@@ -49,6 +46,10 @@ struct AddExpenseIntent: AppIntent {
             throw IntentError.noLedger
         }
         
+        guard let decimalAmount = Self.validatedAmount(amount, currencyCode: ledger.currencyCode) else {
+            throw IntentError.invalidPrecision
+        }
+
         // 4. 获取默认账户
         guard let account = try await getDefaultAccount(context: context, ledger: ledger) else {
             throw IntentError.noAccount
@@ -84,14 +85,27 @@ struct AddExpenseIntent: AppIntent {
         ))
         
         // 10. 返回结果
-        let message = "已记录支出 ¥\(amount)"
+        let message = Self.confirmation(decimalAmount, currencyCode: ledger.currencyCode)
         let dialog = IntentDialog(stringLiteral: message)
         
         return .result(value: message, dialog: dialog)
     }
     
+    // App Intents supplies a Double. Parse its decimal spelling without storing binary rounding noise.
+    static func validatedAmount(_ value: Double, currencyCode: String) -> Decimal? {
+        guard value.isFinite, value > 0 else { return nil }
+        let text = String(value)
+        let normalized = text.hasSuffix(".0") ? String(text.dropLast(2)) : text
+        return AmountEntry.parse(normalized, currencyCode: currencyCode, locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    static func confirmation(_ amount: Decimal, currencyCode: String) -> String {
+        AppLocalization.format("已记录支出 %@", amount.toCurrencyString(currencyCode: currencyCode))
+    }
+
     // MARK: - Helper Methods
     
+
     private func getCurrentLedger(context: ModelContext, appGroupIdentifier: String) async throws -> Ledger? {
         let sharedDefaults = UserDefaults(suiteName: appGroupIdentifier)
         
@@ -153,6 +167,7 @@ struct AddExpenseIntent: AppIntent {
 
 enum IntentError: Error, CustomLocalizedStringResourceConvertible {
     case invalidAmount
+    case invalidPrecision
     case noLedger
     case noAccount
     case dataAccessFailed
@@ -162,6 +177,8 @@ enum IntentError: Error, CustomLocalizedStringResourceConvertible {
         switch self {
         case .invalidAmount:
             return "金额必须大于0"
+        case .invalidPrecision:
+            return "金额最多 7 位整数和 2 位小数，日元仅支持整数。"
         case .noLedger:
             return "未找到账本，请先在App中创建账本"
         case .noAccount:

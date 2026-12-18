@@ -51,12 +51,12 @@ struct EmptyStateView: View {
                 
                 // 标题和描述
                 VStack(spacing: Spacing.s) {
-                    Text(title)
+                    Text(AppLocalization.string(title))
                         .font(.title3)
                         .fontWeight(.semibold)
                         .foregroundStyle(.primary)
                     
-                    Text(description)
+                    Text(AppLocalization.string(description))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -127,7 +127,7 @@ extension EmptyStateView {
         EmptyStateView(
             icon: "magnifyingglass",
             title: "无搜索结果",
-            description: "没有找到包含 \"\(searchTerm)\" 的记录"
+            description: AppLocalization.format("没有找到包含 %@ 的记录", searchTerm)
         )
     }
     
@@ -146,8 +146,8 @@ extension EmptyStateView {
     static func noPermission(permissionName: String) -> EmptyStateView {
         EmptyStateView(
             icon: "exclamationmark.triangle",
-            title: "需要\(permissionName)权限",
-            description: "请在设置中允许访问\(permissionName)"
+            title: AppLocalization.format("需要%@权限", permissionName),
+            description: AppLocalization.format("请在设置中允许访问%@", permissionName)
         )
     }
 }
@@ -170,7 +170,7 @@ struct LoadingStateView: View {
                 .scaleEffect(1.2)
                 .progressViewStyle(.circular)
             
-            Text(message)
+            Text(AppLocalization.string(message))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             

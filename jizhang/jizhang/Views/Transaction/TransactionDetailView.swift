@@ -17,33 +17,37 @@ struct EditTransactionSheet: View {
     let transaction: Transaction
     @State private var viewModel = AddTransactionViewModel()
     @FocusState private var isAmountFocused: Bool
+    @State private var invalidAmount = false
     
     var body: some View {
         VStack(spacing: 0) {
             // 自定义导航栏
             SimpleCancelNavigationBar(title: "编辑交易")
             
-            // 类型切换
-            TransactionTypeSegment(selectedType: $viewModel.type)
-                .padding(.top, Spacing.m)
-                .disabled(true) // 编辑时不允许修改类型
-            
-            // 金额输入 - 使用系统键盘
-            AmountInputField(
-                amount: $viewModel.amount,
-                isFocused: $isAmountFocused,
-                currencyCode: appState.currentLedger?.currencyCode ?? "CNY"
-            )
-            .padding(.vertical, Spacing.l)
-            
-            Divider()
-                .padding(.vertical, Spacing.s)
-            
-            // 选择区域 - 占据更多空间
-            EditSelectionArea(viewModel: viewModel)
-                .padding(.horizontal, Spacing.m)
-            
-            Spacer()
+            ScrollView {
+                // 类型切换
+                TransactionTypeSegment(selectedType: $viewModel.type)
+                    .padding(.top, Spacing.m)
+                    .disabled(true) // 编辑时不允许修改类型
+
+                // 金额输入 - 使用系统键盘
+                AmountInputField(
+                    amount: $viewModel.amount,
+                    isFocused: $isAmountFocused,
+                    invalidInput: $invalidAmount,
+                    currencyCode: transaction.ledger?.currencyCode ?? appState.currentLedger?.currencyCode ?? AppConstants.defaultCurrencyCode
+                )
+                .padding(.vertical, Spacing.l)
+
+                Divider()
+                    .padding(.vertical, Spacing.s)
+
+                // 选择区域 - 占据更多空间
+                EditSelectionArea(viewModel: viewModel)
+                    .padding(.horizontal, Spacing.m)
+
+            }
+            .scrollDismissesKeyboard(.interactively)
             
             // 底部确认按钮
             Button(action: {
@@ -64,13 +68,13 @@ struct EditTransactionSheet: View {
                 }
                 .foregroundColor(.white)
                 .frame(maxWidth: .infinity)
-                .frame(height: 50)
+                .frame(minHeight: 50)
                 .background(
                     RoundedRectangle(cornerRadius: CornerRadius.medium)
-                        .fill(viewModel.isValid ? Color.primaryBlue : Color.gray.opacity(0.5))
+                        .fill(viewModel.isValid && !invalidAmount ? Color.primaryBlue : Color.gray.opacity(0.5))
                 )
             }
-            .disabled(!viewModel.isValid)
+            .disabled(invalidAmount || !viewModel.isValid)
             .buttonStyle(ScaleButtonStyle())
             .padding(.horizontal, Spacing.m)
             .padding(.bottom, Spacing.m)
@@ -141,13 +145,13 @@ private struct EditSelectionArea: View {
     var body: some View {
         VStack(spacing: Spacing.m) {
             // 第一行：账户和分类
-            HStack(spacing: Spacing.m) {
+            TransactionFieldRow {
                 // 账户
-                EditSelectionCard(
+                TransactionSelectionCard(
                     icon: "creditcard.fill",
                     iconColor: .blue,
                     title: "账户",
-                    value: viewModel.selectedAccount?.name ?? "请选择",
+                    value: viewModel.selectedAccount?.name ?? AppLocalization.string("请选择"),
                     showArrow: true
                 ) {
                     viewModel.showAccountPicker = true
@@ -155,9 +159,10 @@ private struct EditSelectionArea: View {
                 .frame(maxWidth: .infinity)
                 
                 // 分类
-                EditSelectionCard(
-                    icon: viewModel.selectedCategory?.iconName ?? "folder.fill",
-                    iconColor: viewModel.selectedCategory != nil ? Color(hex: viewModel.selectedCategory!.colorHex) : .orange,
+                TransactionSelectionCard(
+                    icon: "folder.fill",
+                    categoryIcon: viewModel.selectedCategory?.iconName,
+                    iconColor: viewModel.selectedCategory.map { Color(hex: $0.colorHex) } ?? .orange,
                     title: "分类",
                     value: viewModel.displayCategory,
                     showArrow: true
@@ -168,9 +173,9 @@ private struct EditSelectionArea: View {
             }
             
             // 第二行：日期和备注
-            HStack(spacing: Spacing.m) {
+            TransactionFieldRow {
                 // 日期
-                EditSelectionCard(
+                TransactionSelectionCard(
                     icon: "calendar",
                     iconColor: .purple,
                     title: "日期",
@@ -182,12 +187,13 @@ private struct EditSelectionArea: View {
                 .frame(maxWidth: .infinity)
                 
                 // 备注
-                EditSelectionCard(
+                TransactionSelectionCard(
                     icon: "note.text",
                     iconColor: .gray,
                     title: "备注",
-                    value: viewModel.note.isEmpty ? "添加备注" : viewModel.note,
-                    showArrow: true
+                    value: viewModel.note.isEmpty ? AppLocalization.string("添加备注") : viewModel.note,
+                    showArrow: true,
+                    valueLineLimit: 2
                 ) {
                     viewModel.showNotePicker = true
                 }
@@ -207,98 +213,8 @@ private struct EditSelectionArea: View {
             QuickDatePicker(selectedDate: $viewModel.date)
         }
         .sheet(isPresented: $viewModel.showNotePicker) {
-            EditNoteInputSheet(note: $viewModel.note)
+            NoteInputSheet(note: $viewModel.note)
         }
-    }
-}
-
-// MARK: - Edit Selection Card
-
-private struct EditSelectionCard: View {
-    let icon: String
-    let iconColor: Color
-    let title: String
-    let value: String
-    let showArrow: Bool
-    let action: () -> Void
-    
-    var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 8) {
-                // 顶部：图标和标题
-                HStack(spacing: 6) {
-                    Image(systemName: icon)
-                        .font(.system(size: 14))
-                        .foregroundColor(iconColor)
-                    
-                    Text(title)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                    
-                    Spacer()
-                    
-                    if showArrow {
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 10))
-                            .foregroundColor(.gray.opacity(0.5))
-                    }
-                }
-                
-                // 底部：值
-                Text(value)
-                    .font(.system(size: 15))
-                    .foregroundColor(value == "请选择" || value == "添加备注" ? .secondary : .primary)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(Color(.systemGray6))
-            )
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-// MARK: - Edit Note Input Sheet
-
-private struct EditNoteInputSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Binding var note: String
-    
-    @FocusState private var isFocused: Bool
-    
-    var body: some View {
-        VStack(spacing: 0) {
-            // 自定义导航栏
-            SheetNavigationBar(
-                title: "编辑备注",
-                confirmText: "完成"
-            ) {
-                dismiss()
-            }
-            
-            VStack(spacing: Spacing.m) {
-                TextEditor(text: $note)
-                    .frame(minHeight: 150)
-                    .padding(Spacing.s)
-                    .background(
-                        RoundedRectangle(cornerRadius: CornerRadius.small)
-                            .fill(Color(.systemGray6))
-                    )
-                    .focused($isFocused)
-                    .padding()
-                
-                Spacer()
-            }
-        }
-        .background(Color(.systemBackground))
-        .onAppear {
-            isFocused = true
-        }
-        .presentationDetents([.medium, .large])
     }
 }
 
@@ -316,89 +232,88 @@ struct TransactionDetailView: View {
     @State private var operationErrorMessage = ""
     
     var body: some View {
-        VStack(spacing: 0) {
-            // 自定义导航栏
-            SubPageNavigationBar(title: "交易详情") {
-                Button("编辑") {
-                    showEditSheet = true
+        List {
+            // 交易信息
+            Section {
+                DetailRow(label: "类型", value: transaction.type.displayName)
+
+                DetailRow(
+                    label: "金额",
+                    value: transaction.amount.formatted(.currency(code: transaction.ledger?.currencyCode ?? AppConstants.defaultCurrencyCode)),
+                    valueColor: transaction.type == .expense ? .expenseRed : .incomeGreen
+                )
+
+                if let account = transaction.fromAccount {
+                    DetailRow(label: "账户", value: account.name)
                 }
-                .foregroundStyle(.primary)
+
+                if let toAccount = transaction.toAccount {
+                    DetailRow(label: "转入账户", value: toAccount.name)
+                }
+
+                if let category = transaction.category {
+                    let categoryName = category.parent != nil ? "\(category.parent!.name) - \(category.name)" : category.name
+                    DetailRow(label: "分类", value: categoryName)
+                }
+
+                DetailRow(
+                    label: "日期",
+                    value: transaction.date.toLocalizedDateTimeString
+                )
             }
-            
-            List {
-                // 交易信息
-                Section {
-                    DetailRow(label: "类型", value: transaction.type.displayName)
-                    
-                    DetailRow(
-                        label: "金额",
-                        value: transaction.amount.formatted(.currency(code: transaction.fromAccount?.ledger?.currencyCode ?? "CNY")),
-                        valueColor: transaction.type == .expense ? .expenseRed : .incomeGreen
-                    )
-                    
-                    if let account = transaction.fromAccount {
-                        DetailRow(label: "账户", value: account.name)
-                    }
-                    
-                    if let toAccount = transaction.toAccount {
-                        DetailRow(label: "转入账户", value: toAccount.name)
-                    }
-                    
-                    if let category = transaction.category {
-                        let categoryName = category.parent != nil ? "\(category.parent!.name) - \(category.name)" : category.name
-                        DetailRow(label: "分类", value: categoryName)
-                    }
-                    
-                    DetailRow(
-                        label: "日期",
-                        value: transaction.date.toChineseDateTimeString
-                    )
-                }
-                
-                // 标签
-                if !(transaction.tags ?? []).isEmpty {
-                    Section("标签") {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: Spacing.s) {
-                                ForEach(transaction.tags ?? []) { tag in
-                                    TagBadge(tag: tag)
-                                }
+
+            // 标签
+            if !(transaction.tags ?? []).isEmpty {
+                Section("标签") {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Spacing.s) {
+                            ForEach(transaction.tags ?? []) { tag in
+                                TagBadge(tag: tag)
                             }
                         }
                     }
                 }
-                
-                // 备注
-                if let note = transaction.note, !note.isEmpty {
-                    Section("备注") {
-                        Text(note)
-                            .font(.body)
-                    }
-                }
-                
-                // 操作
-                Section {
-                    Button {
-                        repeatTransaction()
-                    } label: {
-                        Label("重复一笔", systemImage: "plus.square.on.square")
-                    }
+            }
 
-                    Button(role: .destructive) {
-                        showDeleteAlert = true
-                    } label: {
-                        HStack {
-                            Spacer()
-                            Text("删除交易")
-                            Spacer()
-                        }
+            // 备注
+            if let note = transaction.note, !note.isEmpty {
+                Section("备注") {
+                    Text(note)
+                        .font(.body)
+                }
+            }
+
+            // 操作
+            Section {
+                Button {
+                    repeatTransaction()
+                } label: {
+                    Label("重复一笔", systemImage: "plus.square.on.square")
+                }
+
+                Button(role: .destructive) {
+                    showDeleteAlert = true
+                } label: {
+                    HStack {
+                        Spacer()
+                        Text("删除交易")
+                        Spacer()
                     }
                 }
             }
-            .contentMargins(.bottom, Layout.tabBarBottomPadding, for: .scrollContent)
         }
+        .contentMargins(.bottom, Layout.tabBarBottomPadding, for: .scrollContent)
         .background(Color(.systemGroupedBackground))
-        .navigationBarHidden(true)
+        .navigationTitle("交易详情")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("编辑") {
+                    showEditSheet = true
+                }
+            }
+        }
         .alert("确认删除", isPresented: $showDeleteAlert) {
             Button("取消", role: .cancel) {}
             Button("删除", role: .destructive) {
@@ -425,7 +340,7 @@ struct TransactionDetailView: View {
             appState.offerUndo(try transactionService.delete(id: transaction.id))
             dismiss()
         } catch {
-            operationErrorMessage = "未能删除，账目没有变化。\n\(error.localizedDescription)"
+            operationErrorMessage = AppLocalization.format("未能删除，账目没有变化。\n%@", error.localizedDescription)
             showOperationError = true
         }
     }
@@ -450,7 +365,7 @@ struct TransactionDetailView: View {
             operationErrorMessage = "已重复添加一笔流水"
             showOperationError = true
         } catch {
-            operationErrorMessage = "未能重复添加，账目没有变化。\n\(error.localizedDescription)"
+            operationErrorMessage = AppLocalization.format("未能重复添加，账目没有变化。\n%@", error.localizedDescription)
             showOperationError = true
         }
     }
@@ -459,20 +374,29 @@ struct TransactionDetailView: View {
 // MARK: - Detail Row
 
 private struct DetailRow: View {
-    let label: String
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let label: LocalizedStringKey
     let value: String
     var valueColor: Color = .primary
-    
+
     var body: some View {
-        HStack {
-            Text(label)
-                .foregroundColor(.secondary)
-            
-            Spacer()
-            
-            Text(value)
-                .foregroundColor(valueColor)
-                .fontWeight(.medium)
+        let title = Text(label).foregroundStyle(.secondary)
+        let content = Text(value).foregroundStyle(valueColor).fontWeight(.medium)
+        ViewThatFits(in: .horizontal) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
+                    title.fixedSize()
+                    Spacer(minLength: 0)
+                    content.fixedSize()
+                }
+            }
+
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                title
+                content
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

@@ -48,11 +48,9 @@ final class AppState {
         self.cloudKitService = environment.cloudKitService
         self.subscriptionManager = environment.subscriptionManager
 
-        let sharedDefaults = UserDefaults(suiteName: AppConstants.appGroupIdentifier)
-        isFirstLaunch = sharedDefaults?.bool(forKey: "hasLaunched") != true
+        isFirstLaunch = environment.launchDefaults?.bool(forKey: "hasLaunched") != true
 
         openStore()
-        subscriptionManager.loadStatusFromCache()
     }
 
     func retryOpenStore() {
@@ -123,12 +121,12 @@ final class AppState {
                 }
             } else {
                 currentLedger = loadDefaultLedger(in: result.container.mainContext)
-                let seenVersion = UserDefaults(suiteName: AppConstants.appGroupIdentifier)?
+                let seenVersion = environment.launchDefaults?
                     .string(forKey: "lastSeenUpdateSummaryVersion")
                 shouldShowUpdateSummary = seenVersion != "2.0"
             }
 
-            UserDefaults(suiteName: AppConstants.appGroupIdentifier)?
+            environment.launchDefaults?
                 .set(true, forKey: "hasLaunched")
             launchState = .ready
         } catch {
@@ -151,14 +149,14 @@ final class AppState {
     }
 
     func dismissUpdateSummary() {
-        UserDefaults(suiteName: AppConstants.appGroupIdentifier)?
+        environment.launchDefaults?
             .set("2.0", forKey: "lastSeenUpdateSummaryVersion")
         shouldShowUpdateSummary = false
     }
 
     func saveCurrentLedgerID() {
         guard let ledgerID = currentLedger?.id else { return }
-        UserDefaults(suiteName: AppConstants.appGroupIdentifier)?
+        environment.launchDefaults?
             .set(ledgerID.uuidString, forKey: "currentLedgerId")
     }
 
@@ -168,7 +166,7 @@ final class AppState {
     }
 
     private func loadDefaultLedger(in context: ModelContext) -> Ledger? {
-        if let savedLedgerID = UserDefaults(suiteName: AppConstants.appGroupIdentifier)?
+        if let savedLedgerID = environment.launchDefaults?
             .string(forKey: "currentLedgerId"),
            let uuid = UUID(uuidString: savedLedgerID) {
             let descriptor = FetchDescriptor<Ledger>(

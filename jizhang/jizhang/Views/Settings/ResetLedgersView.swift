@@ -478,9 +478,14 @@ struct ResetLedgersView: View {
     // MARK: - Actions
     
     private func performReset() async {
+        guard appState.subscriptionManager.hasAccess(to: .resetLedger) else {
+            errorMessage = LedgerError.premiumRequired.localizedDescription
+            showErrorAlert = true
+            return
+        }
         isResetting = true
         progress = 0
-        progressMessage = "正在重置..."
+        progressMessage = AppLocalization.string("正在重置...")
         confirmationInput = ""
         
         let service = DataManagementService(modelContext: modelContext)

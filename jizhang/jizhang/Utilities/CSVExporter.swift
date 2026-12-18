@@ -14,7 +14,9 @@ struct CSVExporter {
     /// 导出交易数据为CSV格式字符串
     static func export(transactions: [Transaction]) -> String {
         // 添加 BOM 以支持 Excel 正确识别 UTF-8
-        var csv = "\u{FEFF}日期,类型,分类,账户,金额,备注\r\n"
+        let headers = ["日期", "类型", "分类", "账户", "金额", "备注"]
+            .map(AppLocalization.string)
+        var csv = "\u{FEFF}" + headers.joined(separator: ",") + "\r\n"
         
         let dateFormatter = DateFormatter()
         dateFormatter.locale = Locale(identifier: "en_US_POSIX")
@@ -23,7 +25,7 @@ struct CSVExporter {
         for transaction in transactions.sorted(by: { $0.date > $1.date }) {
             let date = dateFormatter.string(from: transaction.date)
             let type = typeString(for: transaction.type)
-            let category = transaction.category?.name ?? "未分类"
+            let category = transaction.category?.name ?? AppLocalization.string("未分类")
             let account = getAccountName(for: transaction)
             let amount = amountString(transaction.amount)
             let note = escapeCSV(transaction.note ?? "")
@@ -43,11 +45,11 @@ struct CSVExporter {
         dateFormatter.locale = Locale(identifier: "en_US_POSIX")
         dateFormatter.dateFormat = "yyyyMMdd_HHmmss"
         let timestamp = dateFormatter.string(from: Date())
-        let finalFileName = fileName ?? "流水导出_\(timestamp).csv"
+        let finalFileName = fileName ?? "\(AppLocalization.string("流水导出"))_\(timestamp).csv"
         
         // 获取临时目录
         let tempDirectory = FileManager.default.temporaryDirectory
-        let fileURL = tempDirectory.appendingPathComponent(finalFileName)
+        let fileURL = tempDirectory.appendingPathComponent(finalFileName.replacingOccurrences(of: "/", with: "_"))
         
         do {
             try csvContent.write(to: fileURL, atomically: true, encoding: .utf8)
@@ -73,24 +75,27 @@ struct CSVExporter {
         var csv = "\u{FEFF}"
         
         let dateFormatter = DateFormatter()
+        dateFormatter.locale = Locale(identifier: "en_US_POSIX")
         dateFormatter.dateFormat = "yyyy-MM-dd"
         
         // 报表期间
-        csv += "统计报表\r\n"
-        csv += "报表期间,\(escapeCSV(dateFormatter.string(from: startDate) + " 至 " + dateFormatter.string(from: endDate)))\r\n\r\n"
+        csv += "\(AppLocalization.string("统计报表"))\r\n"
+        let dateRange = dateFormatter.string(from: startDate) + " \(AppLocalization.string("至")) " + dateFormatter.string(from: endDate)
+        csv += "\(AppLocalization.string("报表期间")),\(escapeCSV(dateRange))\r\n\r\n"
         
         // 汇总数据
-        csv += "汇总数据\r\n"
-        csv += "收入,\(amountString(totalIncome))\r\n"
-        csv += "支出,\(amountString(totalExpense))\r\n"
-        csv += "结余,\(amountString(netAmount))\r\n\r\n"
+        csv += "\(AppLocalization.string("汇总数据"))\r\n"
+        csv += "\(AppLocalization.string("收入")),\(amountString(totalIncome))\r\n"
+        csv += "\(AppLocalization.string("支出")),\(amountString(totalExpense))\r\n"
+        csv += "\(AppLocalization.string("结余")),\(amountString(netAmount))\r\n\r\n"
         
         // 分类明细
-        csv += "\(reportType == .income ? "收入" : "支出")分类明细\r\n"
-        csv += "分类,金额,占比\r\n"
+        let reportTypeLabel = AppLocalization.string(reportType == .income ? "收入" : "支出")
+        csv += "\(AppLocalization.format("%@分类明细", reportTypeLabel))\r\n"
+        csv += "\(["分类", "金额", "占比"].map(AppLocalization.string).joined(separator: ","))\r\n"
         
         for item in categoryData {
-            let percentage = String(format: "%.1f%%", item.percentage * 100)
+            let percentage = String(format: "%.1f%%", locale: Locale(identifier: "en_US_POSIX"), item.percentage * 100)
             csv += "\(escapeCSV(item.name)),\(amountString(item.amount)),\(percentage)\r\n"
         }
         
@@ -122,11 +127,11 @@ struct CSVExporter {
         let dateFormatter = DateFormatter()
         dateFormatter.dateFormat = "yyyyMMdd_HHmmss"
         let timestamp = dateFormatter.string(from: Date())
-        let finalFileName = fileName ?? "统计报表_\(timestamp).csv"
+        let finalFileName = fileName ?? "\(AppLocalization.string("统计报表"))_\(timestamp).csv"
         
         // 获取临时目录
         let tempDirectory = FileManager.default.temporaryDirectory
-        let fileURL = tempDirectory.appendingPathComponent(finalFileName)
+        let fileURL = tempDirectory.appendingPathComponent(finalFileName.replacingOccurrences(of: "/", with: "_"))
         
         do {
             try csvContent.write(to: fileURL, atomically: true, encoding: .utf8)
@@ -142,28 +147,28 @@ struct CSVExporter {
     private static func typeString(for type: TransactionType) -> String {
         switch type {
         case .expense:
-            return "支出"
+            return AppLocalization.string("支出")
         case .income:
-            return "收入"
+            return AppLocalization.string("收入")
         case .transfer:
-            return "转账"
+            return AppLocalization.string("转账")
         case .adjustment:
-            return "调整"
+            return AppLocalization.string("调整")
         }
     }
     
     private static func getAccountName(for transaction: Transaction) -> String {
         switch transaction.type {
         case .expense:
-            return transaction.fromAccount?.name ?? "未知账户"
+            return transaction.fromAccount?.name ?? AppLocalization.string("未知账户")
         case .income:
-            return (transaction.toAccount ?? transaction.fromAccount)?.name ?? "未知账户"
+            return (transaction.toAccount ?? transaction.fromAccount)?.name ?? AppLocalization.string("未知账户")
         case .transfer:
-            let from = transaction.fromAccount?.name ?? "未知"
-            let to = transaction.toAccount?.name ?? "未知"
+            let from = transaction.fromAccount?.name ?? AppLocalization.string("未知")
+            let to = transaction.toAccount?.name ?? AppLocalization.string("未知")
             return "\(from) → \(to)"
         case .adjustment:
-            return (transaction.toAccount ?? transaction.fromAccount)?.name ?? "未知账户"
+            return (transaction.toAccount ?? transaction.fromAccount)?.name ?? AppLocalization.string("未知账户")
         }
     }
     

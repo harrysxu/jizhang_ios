@@ -34,16 +34,16 @@ struct TodayExpenseProvider: TimelineProvider {
                     WidgetTransaction(
                         id: UUID(),
                         amount: 45.00,
-                        categoryName: "午餐",
+                        categoryName: WidgetLocalization.string("午餐"),
                         categoryIcon: "fork.knife",
                         date: Date(),
                         type: "expense",
-                        note: "公司食堂"
+                        note: WidgetLocalization.string("公司食堂")
                     ),
                     WidgetTransaction(
                         id: UUID(),
                         amount: 12.50,
-                        categoryName: "交通",
+                        categoryName: WidgetLocalization.string("交通"),
                         categoryIcon: "bus",
                         date: Date().addingTimeInterval(-3600),
                         type: "expense",
@@ -52,15 +52,15 @@ struct TodayExpenseProvider: TimelineProvider {
                     WidgetTransaction(
                         id: UUID(),
                         amount: 85.00,
-                        categoryName: "购物",
+                        categoryName: WidgetLocalization.string("购物"),
                         categoryIcon: "cart",
                         date: Date().addingTimeInterval(-7200),
                         type: "expense",
-                        note: "超市采购"
+                        note: WidgetLocalization.string("超市采购")
                     )
                 ],
                 lastUpdateTime: Date(),
-                ledgerName: "我的账本"
+                ledgerName: WidgetLocalization.string("我的账本")
             )
         )
     }

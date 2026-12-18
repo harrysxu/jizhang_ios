@@ -29,7 +29,7 @@ class UITestHelpers {
         app.launch()
         if existingUser {
             XCTAssertTrue(
-                app.staticTexts["今日状态"].waitForExistence(timeout: 8),
+                app.staticTexts[uiText("今日状态", "Today")].waitForExistence(timeout: 8),
                 "首页未能启动"
             )
         }
@@ -73,7 +73,7 @@ class UITestHelpers {
         XCTAssertTrue(amountField.waitForExistence(timeout: 3), "金额输入框不存在")
         amountField.tap()
         amountField.typeText(amount)
-        let doneButton = app.buttons["完成"].firstMatch
+        let doneButton = app.buttons["transaction.amount.done"]
         if doneButton.waitForExistence(timeout: 2) {
             doneButton.tap()
         }
@@ -102,7 +102,7 @@ class UITestHelpers {
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: timeout), "弹窗不存在")
         
-        let confirmButton = alert.buttons["确定"].firstMatch
+        let confirmButton = alert.buttons[uiText("确定", "Confirm")].firstMatch
         if confirmButton.exists {
             confirmButton.tap()
         } else {
@@ -115,7 +115,7 @@ class UITestHelpers {
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: timeout), "弹窗不存在")
         
-        let cancelButton = alert.buttons["取消"].firstMatch
+        let cancelButton = alert.buttons[uiText("取消", "Cancel")].firstMatch
         if cancelButton.exists {
             cancelButton.tap()
         } else {
@@ -203,8 +203,8 @@ class UITestHelpers {
     func addExpense(amount: String, category: String, account: String = "现金") {
         tapButton("tab.addTransaction")
         enterAmount(amount)
-        tapButton("保存")
-        XCTAssertTrue(app.staticTexts["流水已保存"].waitForExistence(timeout: 5))
+        tapButton(uiText("保存", "Save"))
+        XCTAssertTrue(app.staticTexts[uiText("流水已保存", "Transaction Saved")].waitForExistence(timeout: 5))
     }
     
     // MARK: - Screenshot
@@ -244,4 +244,9 @@ extension XCUIElement {
         let deleteString = String(repeating: XCUIKeyboardKey.delete.rawValue, count: stringValue.count)
         typeText(deleteString)
     }
+}
+
+/// Keep expected labels independent of the app's compiled catalog.
+func uiText(_ chinese: String, _ english: String) -> String {
+    Locale.preferredLanguages.first?.hasPrefix("en") == true ? english : chinese
 }

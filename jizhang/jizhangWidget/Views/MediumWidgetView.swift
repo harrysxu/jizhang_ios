@@ -14,6 +14,7 @@ struct MediumWidgetView: View {
     
     /// 预算状态颜色
     private var statusColor: Color {
+        guard data.hasBudget else { return .secondary }
         let percentage = data.budgetUsagePercentage
         if percentage < 0.8 {
             return .green
@@ -37,45 +38,37 @@ struct MediumWidgetView: View {
                 
                 // 金额
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("¥\(formattedAmount(data.todayExpense))")
+                    Text(formattedAmount(data.todayExpense))
                         .font(.system(size: 26, weight: .bold, design: .rounded))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .minimumScaleFactor(0.5)
                     
-                    Text("/ ¥\(formattedAmount(data.todayBudget))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                
-                Spacer()
-                
-                // 预算进度
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("\(Int(data.budgetUsagePercentage * 100))%")
-                            .font(.caption2)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(statusColor)
-                        
-                        Spacer()
-                    }
-                    
-                    GeometryReader { geometry in
-                        ZStack(alignment: .leading) {
-                            RoundedRectangle(cornerRadius: 3)
-                                .fill(.quaternary)
-                                .frame(height: 6)
-                            
-                            RoundedRectangle(cornerRadius: 3)
-                                .fill(statusColor)
-                                .frame(
-                                    width: min(geometry.size.width * CGFloat(data.budgetUsagePercentage), geometry.size.width),
-                                    height: 6
-                                )
+                    Group {
+                        if data.hasBudget {
+                            Text("安全日均 \(formattedAmount(data.todayBudget))")
+                        } else {
+                            Text("未设预算")
                         }
                     }
-                    .frame(height: 6)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                }
+
+                Spacer()
+                
+                if data.hasBudget {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("预算已用 \(data.budgetPercentText)")
+                            .font(.caption2)
+                            .foregroundStyle(statusColor)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        ProgressView(value: data.budgetProgress)
+                            .tint(statusColor)
+                    }
                 }
             }
             .frame(maxWidth: .infinity)
@@ -99,7 +92,7 @@ struct MediumWidgetView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(data.recentTransactions.prefix(3)) { transaction in
-                            TransactionRowView(transaction: transaction)
+                            TransactionRowView(transaction: transaction, currencyCode: data.currencyCode)
                         }
                         
                         Spacer(minLength: 0)
@@ -118,12 +111,7 @@ struct MediumWidgetView: View {
     
     /// 格式化金额
     private func formattedAmount(_ amount: Decimal) -> String {
-        let nsNumber = amount as NSDecimalNumber
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = 0
-        formatter.maximumFractionDigits = 2
-        return formatter.string(from: nsNumber) ?? "0"
+        amount.toCurrencyString(currencyCode: data.currencyCode)
     }
 }
 
@@ -131,6 +119,7 @@ struct MediumWidgetView: View {
 
 struct TransactionRowView: View {
     let transaction: WidgetTransaction
+    let currencyCode: String
     
     private var amountColor: Color {
         transaction.type == "expense" ? .red : .green
@@ -150,7 +139,7 @@ struct TransactionRowView: View {
             
             Spacer(minLength: 2)
             
-            Text(transaction.displayAmount)
+            Text(transaction.displayAmount(currencyCode: currencyCode))
                 .font(.caption2)
                 .fontWeight(.medium)
                 .foregroundStyle(amountColor)
@@ -178,7 +167,7 @@ struct TransactionRowView: View {
                 WidgetTransaction(
                     id: UUID(),
                     amount: 45.00,
-                    categoryName: "午餐",
+                    categoryName: WidgetLocalization.string("午餐"),
                     categoryIcon: "fork.knife",
                     date: Date(),
                     type: "expense",
@@ -187,7 +176,7 @@ struct TransactionRowView: View {
                 WidgetTransaction(
                     id: UUID(),
                     amount: 12.50,
-                    categoryName: "交通",
+                    categoryName: WidgetLocalization.string("交通"),
                     categoryIcon: "bus",
                     date: Date().addingTimeInterval(-3600),
                     type: "expense",
@@ -196,7 +185,7 @@ struct TransactionRowView: View {
                 WidgetTransaction(
                     id: UUID(),
                     amount: 85.00,
-                    categoryName: "购物",
+                    categoryName: WidgetLocalization.string("购物"),
                     categoryIcon: "cart",
                     date: Date().addingTimeInterval(-7200),
                     type: "expense",
@@ -204,7 +193,7 @@ struct TransactionRowView: View {
                 )
             ],
             lastUpdateTime: Date(),
-            ledgerName: "我的账本"
+            ledgerName: WidgetLocalization.string("我的账本")
         )
     )
 }

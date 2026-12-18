@@ -36,14 +36,14 @@ class DataManagementService {
     func deleteLedgers(_ ledgers: [Ledger]) throws -> Int {
         guard !ledgers.isEmpty else { return 0 }
         
-        progressHandler?(0.0, "准备删除 \(ledgers.count) 个账本...")
+        progressHandler?(0.0, AppLocalization.format("准备删除 %lld 个账本...", Int64(ledgers.count)))
         
         var deletedCount = 0
         let totalCount = ledgers.count
         
         for (index, ledger) in ledgers.enumerated() {
             let progress = Double(index) / Double(totalCount)
-            progressHandler?(progress, "正在删除: \(ledger.name)...")
+            progressHandler?(progress, AppLocalization.format("正在删除: %@...", ledger.name))
             
             // 由于 Ledger 模型使用了 cascade 删除规则，
             // 删除账本会自动级联删除所有关联的：
@@ -57,10 +57,10 @@ class DataManagementService {
             deletedCount += 1
         }
         
-        progressHandler?(0.9, "正在保存更改...")
+        progressHandler?(0.9, AppLocalization.string("正在保存更改..."))
         try modelContext.save()
         
-        progressHandler?(1.0, "已删除 \(deletedCount) 个账本")
+        progressHandler?(1.0, AppLocalization.format("已删除 %lld 个账本", Int64(deletedCount)))
         return deletedCount
     }
     
@@ -79,23 +79,23 @@ class DataManagementService {
     func resetLedgers(_ ledgers: [Ledger]) throws -> Int {
         guard !ledgers.isEmpty else { return 0 }
         
-        progressHandler?(0.0, "准备重置 \(ledgers.count) 个账本...")
+        progressHandler?(0.0, AppLocalization.format("准备重置 %lld 个账本...", Int64(ledgers.count)))
         
         var resetCount = 0
         let totalCount = ledgers.count
         
         for (index, ledger) in ledgers.enumerated() {
             let progress = Double(index) / Double(totalCount) * 0.9
-            progressHandler?(progress, "正在重置: \(ledger.name)...")
+            progressHandler?(progress, AppLocalization.format("正在重置: %@...", ledger.name))
             
             try resetLedgerData(ledger)
             resetCount += 1
         }
         
-        progressHandler?(0.9, "正在保存更改...")
+        progressHandler?(0.9, AppLocalization.string("正在保存更改..."))
         try modelContext.save()
         
-        progressHandler?(1.0, "已重置 \(resetCount) 个账本")
+        progressHandler?(1.0, AppLocalization.format("已重置 %lld 个账本", Int64(resetCount)))
         return resetCount
     }
     
@@ -187,15 +187,15 @@ struct LedgerStatistics {
     var summary: String {
         var parts: [String] = []
         if transactionCount > 0 {
-            parts.append("\(transactionCount) 笔交易")
+            parts.append(AppLocalization.format("%lld 笔交易", transactionCount))
         }
         if accountCount > 0 {
-            parts.append("\(accountCount) 个账户")
+            parts.append(AppLocalization.format("%lld 个账户", accountCount))
         }
         if budgetCount > 0 {
-            parts.append("\(budgetCount) 个预算")
+            parts.append(AppLocalization.format("%lld 个预算", budgetCount))
         }
-        return parts.isEmpty ? "无数据" : parts.joined(separator: "、")
+        return parts.isEmpty ? AppLocalization.string("无数据") : ListFormatter.localizedString(byJoining: parts)
     }
 }
 
@@ -210,13 +210,13 @@ enum DataManagementError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noLedgersSelected:
-            return "请至少选择一个账本"
+            return AppLocalization.string("请至少选择一个账本")
         case .cannotDeleteDefaultLedger:
-            return "无法删除默认账本，请先设置其他账本为默认"
+            return AppLocalization.string("无法删除默认账本，请先设置其他账本为默认")
         case .deletionFailed(let reason):
-            return "删除失败: \(reason)"
+            return AppLocalization.format("删除失败: %@", reason)
         case .resetFailed(let reason):
-            return "重置失败: \(reason)"
+            return AppLocalization.format("重置失败: %@", reason)
         }
     }
 }

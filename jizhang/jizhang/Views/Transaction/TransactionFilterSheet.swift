@@ -19,7 +19,7 @@ enum TransactionTimeRange: String, CaseIterable {
     case custom = "自定义"
     
     var displayName: String {
-        rawValue
+        AppLocalization.string(rawValue)
     }
     
     func dateRange() -> (start: Date, end: Date)? {
@@ -114,9 +114,9 @@ struct TransactionFilterSheet: View {
                     
                     if filter.timeRange == .custom {
                         DatePicker("开始日期", selection: $filter.startDate, displayedComponents: .date)
-                            .environment(\.locale, Locale(identifier: "zh_CN"))
+
                         DatePicker("结束日期", selection: $filter.endDate, displayedComponents: .date)
-                            .environment(\.locale, Locale(identifier: "zh_CN"))
+
                     }
                 }
             }

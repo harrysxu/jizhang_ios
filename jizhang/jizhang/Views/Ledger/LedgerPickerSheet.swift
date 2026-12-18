@@ -10,17 +10,16 @@ import SwiftData
 
 struct LedgerPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var modelContext
+    @Environment(AppState.self) private var appState
     @Query private var ledgers: [Ledger]
     
     @Binding var currentLedger: Ledger?
     var onSelect: ((Ledger) -> Void)?
     
     @State private var showLedgerManagement = false
-    @State private var showLedgerForm = false
     
-    private var viewModel: LedgerViewModel {
-        LedgerViewModel(modelContext: modelContext)
+    private var access: LedgerAccess {
+        appState.subscriptionManager.ledgerAccess(count: ledgers.count)
     }
     
     var body: some View {
@@ -40,10 +39,11 @@ struct LedgerPickerSheet: View {
                 
                 // 操作按钮
                 Section {
-                    Button {
-                        showLedgerForm = true
-                    } label: {
-                        Label("新建账本", systemImage: "plus.circle.fill")
+                    Text(access.summary)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    LedgerCreationButton(access: access) {
+                        Label("新建账本", systemImage: access.canCreate ? "plus.circle.fill" : "crown.fill")
                             .foregroundColor(.blue)
                     }
                     
@@ -57,9 +57,6 @@ struct LedgerPickerSheet: View {
             }
         }
         .background(Color(.systemGroupedBackground))
-        .sheet(isPresented: $showLedgerForm) {
-            LedgerFormSheet(ledger: nil, viewModel: viewModel)
-        }
         .sheet(isPresented: $showLedgerManagement) {
             LedgerManagementView()
         }
@@ -96,28 +93,7 @@ struct LedgerPickerSheet: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.primary)
                 
-                // 统计信息
-                HStack(spacing: 8) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "creditcard")
-                            .font(.system(size: 11))
-                        Text("\(ledger.activeAccountsCount)个账户")
-                            .font(.system(size: 13))
-                    }
-                    .foregroundStyle(.secondary)
-                    
-                    Text("•")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                    
-                    HStack(spacing: 4) {
-                        Image(systemName: "list.bullet")
-                            .font(.system(size: 11))
-                        Text("\(ledger.thisMonthTransactionCount)笔交易")
-                            .font(.system(size: 13))
-                    }
-                    .foregroundStyle(.secondary)
-                }
+                LedgerActivitySummary(ledger: ledger)
             }
             
             Spacer()
@@ -153,4 +129,5 @@ struct LedgerPickerSheet: View {
     
     LedgerPickerSheet(currentLedger: $currentLedger)
         .modelContainer(for: Ledger.self)
+        .environment(AppState())
 }

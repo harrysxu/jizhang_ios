@@ -8,7 +8,7 @@ private struct UITestFailingContainerFactory: ModelContainerProviding {
         throw StoreInitializationError.openFailed(
             url,
             NSError(domain: "UITestStore", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "模拟账本打开失败"
+                NSLocalizedDescriptionKey: AppLocalization.string("模拟账本打开失败")
             ])
         )
     }
@@ -18,6 +18,8 @@ private struct UITestFailingContainerFactory: ModelContainerProviding {
 struct AppEnvironment {
     let containerFactory: any ModelContainerProviding
     let storeMode: StoreMode
+    // 内存测试和预览不写入共享选择。常规 UI 测试在应用内保留跨启动的偏好。
+    let launchDefaults: UserDefaults?
     let cloudKitService: CloudKitService
     let subscriptionManager: SubscriptionManager
     let recoveryPackageService: RecoveryPackageService
@@ -34,6 +36,7 @@ struct AppEnvironment {
             return AppEnvironment(
                 containerFactory: ModelContainerFactory(),
                 storeMode: .inMemory,
+                launchDefaults: nil,
                 cloudKitService: CloudKitService(container: nil, startMonitoring: false),
                 subscriptionManager: SubscriptionManager(startStoreKit: false),
                 recoveryPackageService: RecoveryPackageService(),
@@ -50,6 +53,7 @@ struct AppEnvironment {
                 return AppEnvironment(
                     containerFactory: ModelContainerFactory(),
                     storeMode: .recovery(URL(fileURLWithPath: "/upgrade-test/unavailable.sqlite")),
+                    launchDefaults: nil,
                     cloudKitService: CloudKitService(container: nil, startMonitoring: false),
                     subscriptionManager: SubscriptionManager(startStoreKit: false),
                     recoveryPackageService: RecoveryPackageService(),
@@ -61,6 +65,7 @@ struct AppEnvironment {
             return AppEnvironment(
                 containerFactory: ModelContainerFactory(),
                 storeMode: .uiTest(storeURL, reset: arguments.contains("--reset")),
+                launchDefaults: UserDefaults(suiteName: AppConstants.appGroupIdentifier),
                 cloudKitService: CloudKitService(container: nil, startMonitoring: false),
                 subscriptionManager: SubscriptionManager(startStoreKit: false),
                 recoveryPackageService: RecoveryPackageService(),
@@ -75,6 +80,7 @@ struct AppEnvironment {
                 return AppEnvironment(
                     containerFactory: UITestFailingContainerFactory(),
                     storeMode: .recovery(URL(fileURLWithPath: "/ui-test/recovery-store.sqlite")),
+                    launchDefaults: nil,
                     cloudKitService: CloudKitService(container: nil, startMonitoring: false),
                     subscriptionManager: SubscriptionManager(startStoreKit: false),
                     recoveryPackageService: RecoveryPackageService(),
@@ -82,13 +88,19 @@ struct AppEnvironment {
                     reloadWidgets: {}
                 )
             }
+            #if DEBUG
+            let testStoreKit = arguments.contains("--storekit-testing")
+            #else
+            let testStoreKit = false
+            #endif
             let storeURL = FileManager.default.temporaryDirectory
                 .appendingPathComponent("jizhang-uitest.sqlite")
             return AppEnvironment(
                 containerFactory: ModelContainerFactory(),
                 storeMode: .uiTest(storeURL, reset: arguments.contains("--reset")),
+                launchDefaults: .standard,
                 cloudKitService: CloudKitService(container: nil, startMonitoring: false),
-                subscriptionManager: SubscriptionManager(startStoreKit: false),
+                subscriptionManager: SubscriptionManager(startStoreKit: testStoreKit),
                 recoveryPackageService: RecoveryPackageService(),
                 now: Date.init,
                 reloadWidgets: {}
@@ -98,6 +110,7 @@ struct AppEnvironment {
         return AppEnvironment(
             containerFactory: ModelContainerFactory(),
             storeMode: .production,
+            launchDefaults: UserDefaults(suiteName: AppConstants.appGroupIdentifier),
             cloudKitService: CloudKitService(),
             subscriptionManager: SubscriptionManager(),
             recoveryPackageService: RecoveryPackageService(),

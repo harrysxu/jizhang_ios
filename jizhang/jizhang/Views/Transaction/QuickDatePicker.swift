@@ -22,7 +22,7 @@ struct QuickDatePicker: View {
                     displayedComponents: .date
                 )
                 .datePickerStyle(.graphical)
-                .environment(\.locale, Locale(identifier: "zh_CN"))
+
                 .padding()
                 .onChange(of: selectedDate) { oldValue, newValue in
                     // 当日期改变时，自动关闭选择器

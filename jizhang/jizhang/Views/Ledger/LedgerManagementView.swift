@@ -17,17 +17,23 @@ struct LedgerManagementView: View {
 }
 
 private struct LedgerManagementContentView: View {
-    let modelContext: ModelContext
+    @Environment(AppState.self) private var appState
     @StateObject private var viewModel: LedgerViewModel
     @Environment(\.hideTabBar) private var hideTabBar
     
     @Query(sort: \Ledger.sortOrder) private var ledgers: [Ledger]
     
+    @State private var editingLedger: Ledger?
+    @State private var errorMessage: String?
+
+    private var access: LedgerAccess {
+        appState.subscriptionManager.ledgerAccess(count: ledgers.count)
+    }
+
     @State private var showDeleteAlert = false
     @State private var ledgerToDelete: Ledger?
     
     init(modelContext: ModelContext) {
-        self.modelContext = modelContext
         _viewModel = StateObject(wrappedValue: LedgerViewModel(modelContext: modelContext))
     }
     
@@ -35,15 +41,20 @@ private struct LedgerManagementContentView: View {
         VStack(spacing: 0) {
             // 自定义导航栏
             SubPageNavigationBar(title: "账本管理") {
-                Button {
-                    viewModel.showCreateLedger()
-                } label: {
-                    Image(systemName: "plus")
+                LedgerCreationButton(access: access, identifier: "ledger.management.create") {
+                    Image(systemName: access.canCreate ? "plus" : "plus.circle")
                         .font(.system(size: 18))
+                        .frame(width: 44, height: 44)
                 }
             }
             
             List {
+                Text(access.summary)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("ledger.quota")
+
                 // 活跃账本
                 Section("活跃账本") {
                     if activeLedgers.isEmpty {
@@ -58,7 +69,7 @@ private struct LedgerManagementContentView: View {
                 
                 // 归档账本
                 if !archivedLedgers.isEmpty {
-                    Section("归档账本") {
+                    Section("已归档账本") {
                         ForEach(archivedLedgers) { ledger in
                             ledgerRow(ledger)
                         }
@@ -68,15 +79,16 @@ private struct LedgerManagementContentView: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationBarHidden(true)
-        .sheet(isPresented: Binding(
-            get: { viewModel.showLedgerForm },
-            set: { if !$0 { viewModel.showLedgerForm = false } }
+        .sheet(item: $editingLedger) { ledger in
+            LedgerFormSheet(ledger: ledger, viewModel: viewModel)
+        }
+        .alert("未能完成操作", isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
         )) {
-            if let ledger = viewModel.selectedLedger {
-                LedgerFormSheet(ledger: ledger, viewModel: viewModel)
-            } else {
-                LedgerFormSheet(ledger: nil, viewModel: viewModel)
-            }
+            Button("确定", role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "")
         }
         .alert("删除账本", isPresented: $showDeleteAlert) {
             Button("取消", role: .cancel) { }
@@ -107,79 +119,34 @@ private struct LedgerManagementContentView: View {
     }
     
     private func ledgerRow(_ ledger: Ledger) -> some View {
-        HStack(spacing: 16) {
-            // 图标 (无圆形背景，只显示带颜色的图标)
+        HStack(spacing: 12) {
             Image(systemName: ledger.iconName)
-                .font(.system(size: 28, weight: .medium))
+                .font(.title2.weight(.medium))
                 .foregroundStyle(Color(hex: ledger.colorHex))
-                .frame(width: 48, height: 48)
-            
-            // 信息
+                .frame(width: 32)
+                .accessibilityHidden(true)
+
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    Text(ledger.name)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.primary)
-                    
-                    if ledger.isDefault {
-                        Text("默认")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(Color.primaryBlue)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(
-                                Capsule()
-                                    .stroke(Color.primaryBlue, lineWidth: 1)
-                            )
-                    }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { nameAndStatus(ledger) }
+                        .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 4) { nameAndStatus(ledger) }
                 }
-                
-                HStack(spacing: 8) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "creditcard")
-                            .font(.system(size: 11))
-                        Text("\(ledger.activeAccountsCount)个账户")
-                            .font(.system(size: 13))
-                    }
-                    .foregroundStyle(.secondary)
-                    
-                    Text("•")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                    
-                    HStack(spacing: 4) {
-                        Image(systemName: "list.bullet")
-                            .font(.system(size: 11))
-                        Text("\(ledger.thisMonthTransactionCount)笔交易")
-                            .font(.system(size: 13))
-                    }
-                    .foregroundStyle(.secondary)
-                }
+                LedgerActivitySummary(ledger: ledger)
             }
-            
-            Spacer()
-            
-            if ledger.isArchived {
-                Text("已归档")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color.gray.opacity(0.2))
-                    .cornerRadius(6)
-            }
-            
+            .frame(maxWidth: .infinity, alignment: .leading)
+
             // 菜单按钮
             Menu {
                 // 编辑
                 Button {
-                    viewModel.showEditLedger(ledger)
+                    editingLedger = ledger
                 } label: {
                     Label("编辑", systemImage: "pencil")
                 }
                 
                 // 设为默认（仅非默认账本显示）
-                if !ledger.isDefault {
+                if !ledger.isDefault && !ledger.isArchived {
                     Button {
                         setAsDefault(ledger)
                     } label: {
@@ -202,16 +169,18 @@ private struct LedgerManagementContentView: View {
                     } label: {
                         Label("归档", systemImage: "archivebox")
                     }
+                    .disabled(activeLedgers.count <= 1)
                 }
                 
-                Divider()
-                
-                // 删除
-                Button(role: .destructive) {
-                    ledgerToDelete = ledger
-                    showDeleteAlert = true
-                } label: {
-                    Label("删除", systemImage: "trash")
+                if appState.subscriptionManager.hasAccess(to: .deleteLedger) {
+                    Divider()
+                    Button(role: .destructive) {
+                        ledgerToDelete = ledger
+                        showDeleteAlert = true
+                    } label: {
+                        Label("删除", systemImage: "trash")
+                    }
+                    .disabled(!ledger.isArchived && activeLedgers.count <= 1)
                 }
             } label: {
                 Image(systemName: "ellipsis.circle")
@@ -220,36 +189,61 @@ private struct LedgerManagementContentView: View {
                     .contentShape(Rectangle())
                     .frame(width: 44, height: 44)
             }
+            .accessibilityLabel("管理\(ledger.name)")
         }
         .contentShape(Rectangle())
         .onTapGesture {
             HapticManager.light()
-            viewModel.showEditLedger(ledger)
+            editingLedger = ledger
         }
     }
     
+    @ViewBuilder
+    private func nameAndStatus(_ ledger: Ledger) -> some View {
+        Text(ledger.name)
+            .font(.headline)
+            .fixedSize(horizontal: false, vertical: true)
+        if ledger.isArchived {
+            Text("已归档")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color.secondary.opacity(0.12), in: Capsule())
+        } else if ledger.isDefault {
+            Text("默认")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(Color.primaryBlue)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Capsule().stroke(Color.primaryBlue))
+        }
+    }
+
     private func deleteLedger(_ ledger: Ledger) {
         do {
-            try viewModel.deleteLedger(ledger)
+            try viewModel.deleteLedger(ledger, subscriptionManager: appState.subscriptionManager)
+            appState.validateCurrentLedger()
         } catch {
-            // 显示错误
-            print("删除账本失败: \(error)")
+            errorMessage = error.localizedDescription
         }
     }
     
     private func archiveLedger(_ ledger: Ledger) {
         do {
             try viewModel.archiveLedger(ledger)
+            appState.validateCurrentLedger()
         } catch {
-            print("归档账本失败: \(error)")
+            errorMessage = error.localizedDescription
         }
     }
     
     private func unarchiveLedger(_ ledger: Ledger) {
         do {
             try viewModel.unarchiveLedger(ledger)
+            appState.validateCurrentLedger()
         } catch {
-            print("取消归档失败: \(error)")
+            errorMessage = error.localizedDescription
         }
     }
     
@@ -257,7 +251,7 @@ private struct LedgerManagementContentView: View {
         do {
             try viewModel.setDefaultLedger(ledger)
         } catch {
-            print("设置默认账本失败: \(error)")
+            errorMessage = error.localizedDescription
         }
     }
 }
@@ -266,5 +260,6 @@ private struct LedgerManagementContentView: View {
     NavigationStack {
         LedgerManagementView()
             .modelContainer(for: Ledger.self)
+            .environment(AppState())
     }
 }

@@ -120,7 +120,7 @@ actor WidgetDataService {
                 return WidgetTransaction(
                     id: transaction.id,
                     amount: transaction.amount,
-                    categoryName: transaction.category?.name ?? "未分类",
+                    categoryName: transaction.category?.name ?? WidgetLocalization.string("未分类"),
                     categoryIcon: sfSymbolName,
                     date: transaction.date,
                     type: transaction.type.rawValue,
@@ -129,6 +129,7 @@ actor WidgetDataService {
             }
         
         return WidgetData(
+            currencyCode: currentLedger.currencyCode,
             todayExpense: todayExpense,
             todayIncome: todayIncome,
             monthExpense: monthExpense,

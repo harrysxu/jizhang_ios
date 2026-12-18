@@ -33,43 +33,39 @@ extension Date {
         Calendar.current.isDate(self, equalTo: Date(), toGranularity: .year)
     }
     
-    /// 格式化为显示字符串
-    /// - Parameter format: 格式(默认: yyyy-MM-dd)
-    /// - Returns: 格式化后的字符串
-    func toString(format: String = "yyyy-MM-dd") -> String {
+    /// Formats a date with the current locale. Use ISO8601DateFormatter for data interchange.
+    func toString(format: String = "yyyy-MM-dd", locale: Locale = .current) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = format
-        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.locale = locale
+        formatter.calendar = Calendar.current
         formatter.timeZone = TimeZone.current
         return formatter.string(from: self)
     }
     
-    /// 格式化为完整的中文日期时间格式
-    var toChineseDateTimeString: String {
-        return toString(format: "yyyy年MM月dd日 HH:mm")
+    var toLocalizedDateTimeString: String {
+        formatted(.dateTime.year().month().day().hour().minute())
     }
+
     
     /// 智能显示日期(今天/昨天/具体日期)
     var smartDescription: String {
         if isToday {
-            return "今天"
+            return AppLocalization.string("今天")
         } else if isYesterday {
-            return "昨天"
+            return AppLocalization.string("昨天")
         } else if isThisWeek {
-            let formatter = DateFormatter()
-            formatter.dateFormat = "EEEE"
-            formatter.locale = Locale(identifier: "zh_CN")
-            return formatter.string(from: self)
+            return formatted(.dateTime.weekday(.wide))
         } else if isThisYear {
-            return toString(format: "MM月dd日")
+            return formatted(.dateTime.month(.abbreviated).day())
         } else {
-            return toString(format: "yyyy年MM月dd日")
+            return formatted(.dateTime.year().month(.abbreviated).day())
         }
     }
     
     /// 格式化为时间字符串 (HH:mm)
     var timeString: String {
-        return toString(format: "HH:mm")
+        formatted(.dateTime.hour().minute())
     }
     
     /// 合并日期和时间

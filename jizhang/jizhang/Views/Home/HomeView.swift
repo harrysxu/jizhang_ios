@@ -3,7 +3,13 @@ import SwiftData
 
 struct HomeView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Query(sort: \Transaction.date, order: .reverse) private var transactions: [Transaction]
+
+    private var currencyCode: String {
+        appState.currentLedger?.currencyCode ?? AppConstants.defaultCurrencyCode
+    }
 
     private var ledgerTransactions: [Transaction] {
         guard let ledgerID = appState.currentLedger?.id else { return [] }
@@ -47,9 +53,14 @@ struct HomeView: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: Spacing.xxl) {
-                            budgetSection
-                            todaySection
-                            adviceSection
+                            if let summary, summary.activeBudgetCount > 0 {
+                                budgetSection
+                                todaySection
+                                adviceSection
+                            } else {
+                                todaySection
+                                budgetSection
+                            }
                             recentSection
                             assetDisclosure
                         }
@@ -68,8 +79,14 @@ struct HomeView: View {
         } label: {
             VStack(alignment: .leading, spacing: Spacing.l) {
                 HStack {
-                    Label("预算余量", systemImage: "gauge.with.dots.needle.33percent")
-                        .font(.headline)
+                    if dynamicTypeSize.isAccessibilitySize {
+                        Text("预算")
+                            .font(.headline)
+                    } else {
+                        Label("预算余量", systemImage: "gauge.with.dots.needle.33percent")
+                            .fixedSize(horizontal: false, vertical: true)
+                            .font(.headline)
+                    }
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.semibold))
@@ -77,7 +94,7 @@ struct HomeView: View {
                 }
 
                 if let summary, summary.activeBudgetCount > 0 {
-                    Text(summary.remaining.formatAmount())
+                    Text(summary.remaining.formatAmount(currencyCode: currencyCode))
                         .font(.system(.largeTitle, design: .rounded, weight: .semibold))
                         .foregroundStyle(summary.remaining >= 0 ? Color.brandInk : Color.brandCoral)
                         .monospacedDigit()
@@ -86,15 +103,17 @@ struct HomeView: View {
                     ProgressView(value: min(max(summary.progress, 0), 1))
                         .tint(summary.remaining >= 0 ? .brandEmerald : .brandCoral)
 
-                    HStack {
+                    let layout = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.s))
+                        : AnyLayout(HStackLayout(spacing: Spacing.s))
+                    layout {
                         metric("预算内支出", value: summary.coveredExpense)
-                        Divider().frame(height: 34)
                         metric("未纳入", value: summary.uncoveredExpense)
-                        Divider().frame(height: 34)
                         metric("安全日均", value: summary.safeDaily)
                     }
                 } else {
-                    Text("设置一个预算，首页会显示可用余量")
+                    Text("为常用分类设置预算，查看剩余额度")
+                        .fixedSize(horizontal: false, vertical: true)
                         .font(.subheadline)
                         .foregroundStyle(Color.brandMuted)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -112,23 +131,56 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             Text("今日状态")
                 .font(.headline)
+                .accessibilityIdentifier("home.today")
             HStack(alignment: .firstTextBaseline) {
-                Text(todayExpense.formatAmount())
+                Text(todayExpense.formatAmount(currencyCode: currencyCode))
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(Color.brandCoral)
                     .monospacedDigit()
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityLabel("今日支出金额 \(todayExpense.formatAmount())")
+                    .accessibilityLabel("今日支出金额 \(todayExpense.formatAmount(currencyCode: currencyCode))")
                 if let safeDaily = summary?.safeDaily, safeDaily > 0 {
-                    Text(todayExpense <= safeDaily ? "节奏正常" : "高于安全日均")
+                    Group {
+                        if todayExpense <= safeDaily {
+                            Text("节奏正常")
+                        } else {
+                            Text("高于安全日均")
+                        }
+                    }
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(todayExpense <= safeDaily ? Color.brandEmerald : Color.brandCoral)
-                        .accessibilityLabel(todayExpense <= safeDaily ? "状态正常" : "状态需要注意")
+                        .accessibilityLabel(AppLocalization.string(todayExpense <= safeDaily ? "状态正常" : "状态需要注意"))
                 }
             }
-            Text("本月支出 \(monthExpense.formatAmount()) · 收入 \(monthIncome.formatAmount())")
-                .font(.subheadline)
-                .foregroundStyle(Color.brandMuted)
+            // Keep the same accessible rows when the user changes text size.
+            let totalsLayout = horizontalSizeClass == .regular && !dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.xl))
+                : AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.s))
+            totalsLayout {
+                monthlyTotal("本月支出", value: monthExpense)
+                monthlyTotal("本月收入", value: monthIncome)
+            }
+            .font(.subheadline)
+            .foregroundStyle(Color.brandMuted)
+        }
+    }
+
+    private func monthlyTotal(_ title: LocalizedStringKey, value: Decimal) -> some View {
+        let formattedAmount = value.formatAmount(currencyCode: currencyCode)
+        // Give the visible label its value, so the amount is announced once.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xxs))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.xs))
+        return layout {
+            Text(title)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityValue(Text(formattedAmount))
+            Text(formattedAmount)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .layoutPriority(1)
+                .accessibilityHidden(true)
         }
     }
 
@@ -139,10 +191,11 @@ struct HomeView: View {
                 .frame(width: 24)
                 .accessibilityHidden(true)
             Text(advice.text)
+                .fixedSize(horizontal: false, vertical: true)
                 .font(.subheadline)
                 .foregroundStyle(Color.brandInk)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityLabel("建议：\(advice.text)")
+                .accessibilityLabel(AppLocalization.format("建议：%@", advice.text))
         }
         .padding(.vertical, Spacing.s)
     }
@@ -153,8 +206,17 @@ struct HomeView: View {
                 .font(.headline)
 
             if ledgerTransactions.isEmpty {
-                ContentUnavailableView("还没有流水", systemImage: "tray")
-                    .frame(maxWidth: .infinity, minHeight: 150)
+                VStack(spacing: Spacing.m) {
+                    Image(systemName: "tray")
+                        .font(.largeTitle)
+                        .foregroundStyle(Color.brandMuted)
+                        .accessibilityHidden(true)
+                    Text("还没有流水")
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, minHeight: 150)
             } else {
                 ForEach(ledgerTransactions.prefix(5)) { transaction in
                     NavigationLink {
@@ -172,7 +234,7 @@ struct HomeView: View {
     private var assetDisclosure: some View {
         DisclosureGroup("净资产") {
             HStack {
-                Text(appState.currentLedger?.totalAssets.formatAmount() ?? "0.00")
+                Text(appState.currentLedger?.totalAssets.formatAmount(currencyCode: currencyCode) ?? "0.00")
                     .font(.title3.weight(.semibold))
                     .monospacedDigit()
                 Spacer()
@@ -187,8 +249,8 @@ struct HomeView: View {
 
     private func metric(_ title: String, value: Decimal) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.caption).foregroundStyle(Color.brandMuted)
-            Text(value.formatAmount())
+            Text(AppLocalization.string(title)).font(.caption).foregroundStyle(Color.brandMuted)
+            Text(value.formatAmount(currencyCode: currencyCode))
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .minimumScaleFactor(0.7)
@@ -198,15 +260,22 @@ struct HomeView: View {
 
     private var advice: (icon: String, text: String, color: Color) {
         guard let summary, summary.activeBudgetCount > 0 else {
-            return ("plus.circle", "先为最常用的支出分类设置预算。", .brandEmerald)
+            return ("info.circle", AppLocalization.string("为常用分类设置预算，查看剩余额度"), .brandEmerald)
         }
         if summary.remaining < 0 {
-            return ("exclamationmark.triangle", "预算已超支，今天优先减少非必要支出。", .brandCoral)
+            return ("exclamationmark.triangle", AppLocalization.string("预算已超支，今天优先减少非必要支出。"), .brandCoral)
         }
         if summary.uncoveredExpense > 0 {
-            return ("scope", "有支出尚未纳入预算，可检查分类覆盖范围。", .brandCoral)
+            return ("scope", AppLocalization.string("有支出尚未纳入预算，可检查分类覆盖范围。"), .brandCoral)
         }
-        return ("checkmark.circle", "当前支出在预算内，安全日均为 \(summary.safeDaily.formatAmount())。", .brandEmerald)
+        return (
+            "checkmark.circle",
+            AppLocalization.format(
+                "当前支出在预算内，安全日均为 %@。",
+                summary.safeDaily.formatAmount(currencyCode: currencyCode)
+            ),
+            .brandEmerald
+        )
     }
 }
 

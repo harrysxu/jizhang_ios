@@ -21,7 +21,7 @@ struct TestDataGeneratorView: View {
     
     @State private var selectedLedger: Ledger?
     @State private var createNewLedger = false
-    @State private var newLedgerName = "测试账本"
+    @State private var newLedgerName = AppLocalization.string("测试账本")
     
     @State private var durationMonths = 3
     @State private var transactionsPerDay = 5
@@ -254,7 +254,7 @@ struct TestDataGeneratorView: View {
     private func generateTestData() async {
         isGenerating = true
         progress = 0
-        progressMessage = "准备中..."
+        progressMessage = AppLocalization.string("准备中...")
         
         let config = TestDataConfig(
             durationMonths: durationMonths,

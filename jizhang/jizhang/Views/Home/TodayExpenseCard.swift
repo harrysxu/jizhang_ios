@@ -14,6 +14,13 @@ struct TodayExpenseCard: View {
     
     /// 每日预算总额（从所有活跃预算计算得出）
     let dailyBudget: Decimal
+    let currencyCode: String
+
+    init(todayExpense: Decimal, dailyBudget: Decimal, currencyCode: String = AppConstants.defaultCurrencyCode) {
+        self.todayExpense = todayExpense
+        self.dailyBudget = dailyBudget
+        self.currencyCode = currencyCode
+    }
     
     /// 是否有设置预算
     private var hasBudget: Bool {
@@ -53,7 +60,7 @@ struct TodayExpenseCard: View {
                     
                     Spacer()
                     
-                    Text(todayExpense.formatAmount())
+                    Text(todayExpense.formatAmount(currencyCode: currencyCode))
                         .font(.system(size: 24, weight: .semibold, design: .rounded))
                         .foregroundStyle(Color.expenseRed)
                         .monospacedDigit()
@@ -108,11 +115,11 @@ struct TodayExpenseCard: View {
                 Spacer()
                 
                 if remainingAmount >= 0 {
-                    Text("剩余 \(remainingAmount.formatAmount())")
+                    Text("剩余 \(remainingAmount.formatAmount(currencyCode: currencyCode))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
-                    Text("超支 \(abs(remainingAmount).formatAmount())")
+                    Text("超支 \(abs(remainingAmount).formatAmount(currencyCode: currencyCode))")
                         .font(.caption)
                         .foregroundStyle(Color.expenseRed)
                 }

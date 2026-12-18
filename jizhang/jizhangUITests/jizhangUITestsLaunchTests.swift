@@ -23,7 +23,10 @@ final class jizhangUITestsLaunchTests: XCTestCase {
         app.launchArguments = ["--uitesting", "--reset", "--existing-user", "--skip-update-summary"]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["今日状态"].waitForExistence(timeout: 8))
+        // Xcode varies the target language independently of the test runner here.
+        let today = app.staticTexts["home.today"]
+        XCTAssertTrue(today.waitForExistence(timeout: 8))
+        XCTAssertTrue(["今日状态", "Today"].contains(today.label))
 
         // Insert steps here to perform after app launch but before taking a screenshot,
         // such as logging into a test account or navigating somewhere in the app

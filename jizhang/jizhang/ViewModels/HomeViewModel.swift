@@ -154,11 +154,11 @@ enum HomeViewModelError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noLedger:
-            return "未找到账本"
+            return AppLocalization.string("未找到账本")
         case .noAccount:
-            return "未找到账户"
+            return AppLocalization.string("未找到账户")
         case .transactionNotFound:
-            return "保存后无法读取流水"
+            return AppLocalization.string("保存后无法读取流水")
         }
     }
 }

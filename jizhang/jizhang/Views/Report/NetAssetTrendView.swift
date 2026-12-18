@@ -13,12 +13,17 @@ struct NetAssetTrendView: View {
     let data: [MonthlyAssetData]
     let selectedRange: TrendRange
     let onRangeChange: (TrendRange) -> Void
+    var currencyCode: String = AppConstants.defaultCurrencyCode
     
     @State private var selectedDataPoint: MonthlyAssetData?
     
     enum TrendRange: String, CaseIterable {
         case sixMonths = "6个月"
         case oneYear = "1年"
+
+        var displayName: String {
+            AppLocalization.string(rawValue)
+        }
         
         var months: Int {
             switch self {
@@ -89,7 +94,7 @@ struct NetAssetTrendView: View {
                 set: { onRangeChange($0) }
             )) {
                 ForEach(TrendRange.allCases, id: \.self) { range in
-                    Text(range.rawValue).tag(range)
+                    Text(range.displayName).tag(range)
                 }
             }
             .pickerStyle(.segmented)
@@ -117,7 +122,7 @@ struct NetAssetTrendView: View {
                         Image(systemName: isPositiveGrowth ? "arrow.up.right" : "arrow.down.right")
                             .font(.caption)
                         
-                        Text(String(format: "%.1f%%", abs(changeRate)))
+                        Text((abs(changeRate) / 100).formatted(.percent.precision(.fractionLength(1))))
                             .font(.caption)
                             .fontWeight(.medium)
                     }
@@ -268,7 +273,7 @@ struct NetAssetTrendView: View {
             statisticItem(
                 title: "累计变化",
                 value: (totalChange >= 0 ? "+" : "") + formatCompactAmount(totalChange),
-                subtitle: String(format: "%.1f%%", changeRate),
+                subtitle: (changeRate / 100).formatted(.percent.precision(.fractionLength(1))),
                 valueColor: isPositiveGrowth ? .green : .red
             )
             
@@ -278,7 +283,7 @@ struct NetAssetTrendView: View {
             statisticItem(
                 title: "月均变化",
                 value: formatCompactAmount(data.count > 1 ? totalChange / Decimal(data.count - 1) : 0),
-                subtitle: "每月"
+                subtitle: AppLocalization.string("每月")
             )
         }
         .padding(Spacing.m)
@@ -295,7 +300,7 @@ struct NetAssetTrendView: View {
         valueColor: Color = .primary
     ) -> some View {
         VStack(spacing: 4) {
-            Text(title)
+            Text(AppLocalization.string(title))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
             
@@ -332,36 +337,15 @@ struct NetAssetTrendView: View {
     // MARK: - 格式化方法
     
     private func formatAssetAmount(_ amount: Decimal) -> String {
-        let absAmount = abs(amount)
-        
-        if absAmount >= 100000000 {
-            return "¥\((amount / 100000000).formatted(.number.precision(.fractionLength(1))))亿"
-        } else if absAmount >= 10000 {
-            return "¥\((amount / 10000).formatted(.number.precision(.fractionLength(1))))万"
-        } else {
-            return "¥\(amount.formatted(.number.precision(.fractionLength(0))))"
-        }
+        amount.toCurrencyString(currencyCode: currencyCode)
     }
     
     private func formatCompactAmount(_ amount: Decimal) -> String {
-        let absAmount = abs(amount)
-        
-        if absAmount >= 10000 {
-            return "¥\((amount / 10000).formatted(.number.precision(.fractionLength(1))))万"
-        } else {
-            return "¥\(amount.formatted(.number.precision(.fractionLength(0))))"
-        }
+        amount.toCurrencyString(currencyCode: currencyCode)
     }
     
     private func formatYAxisValue(_ value: Double) -> String {
-        let absValue = abs(value)
-        if absValue >= 10000 {
-            return "\(Int(value / 10000))万"
-        } else if absValue >= 1000 {
-            return "\(Int(value / 1000))千"
-        } else {
-            return "\(Int(value))"
-        }
+        Decimal(value).toCurrencyString(currencyCode: currencyCode)
     }
 }
 
@@ -372,10 +356,7 @@ struct NetAssetTrendView: View {
     let sampleData = (0..<6).reversed().map { monthOffset -> MonthlyAssetData in
         let date = calendar.date(byAdding: .month, value: -monthOffset, to: now)!
         let monthStart = calendar.date(from: calendar.dateComponents([.year, .month], from: date))!
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "M月"
-        let label = formatter.string(from: monthStart)
+        let label = monthStart.formatted(.dateTime.month(.abbreviated))
         
         let baseAsset = Decimal(50000)
         let growth = Decimal(monthOffset * 2000 + Int.random(in: -1000...1000))

@@ -27,7 +27,7 @@ final class LedgerIsolationTests: XCTestCase {
             Tag.self
         ])
         
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let config = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         modelContainer = try ModelContainer(for: schema, configurations: [config])
         modelContext = ModelContext(modelContainer)
     }

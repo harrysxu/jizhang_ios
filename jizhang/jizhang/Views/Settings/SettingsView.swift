@@ -13,7 +13,10 @@ import SwiftData
 /// 设置页面
 struct SettingsView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     
+    @Query private var ledgers: [Ledger]
+
     @State private var showSubscriptionSheet = false
     @State private var showCloudSyncDetail = false
     
@@ -87,10 +90,10 @@ struct SettingsView: View {
                             }
                         }
                     } header: {
-                        Text("当前账本设置").foregroundStyle(Color.brandMuted)
+                        Text("当前账本设置").font(.headline).foregroundStyle(Color(uiColor: .label))
                     }
                     
-                    // 数据
+                    // 同步、备份与数据操作
                     Section {
                         Button {
                             showCloudSyncDetail = true
@@ -111,12 +114,7 @@ struct SettingsView: View {
                             }
                         }
                         .buttonStyle(.plain)
-                    } header: {
-                        Text("数据").foregroundStyle(Color.brandMuted)
-                    }
-                    
-                    // 数据管理
-                    Section {
+
                         // 测试数据填充（仅在DEBUG模式显示）
                         #if DEBUG
                         NavigationLink {
@@ -130,17 +128,20 @@ struct SettingsView: View {
                         }
                         #endif
                         
-                        // 导出账本 - 高级功能
-                        PremiumNavigationLink(feature: .exportLedger) {
-                            LedgerExportView()
-                        } label: {
-                            SettingsRow(
-                                iconName: "upload",
-                                iconColor: .blue,
-                                title: "导出账本"
-                            )
+                        if appState.subscriptionManager.ledgerAccess(count: ledgers.count).canExportBackup {
+                            NavigationLink {
+                                LedgerExportView()
+                            } label: {
+                                exportRow
+                            }
+                        } else {
+                            PremiumNavigationLink(feature: .exportLedger) {
+                                LedgerExportView()
+                            } label: {
+                                exportRow
+                            }
                         }
-                        
+
                         // 导入账本 - 高级功能
                         PremiumNavigationLink(feature: .importLedger) {
                             LedgerImportView()
@@ -174,7 +175,7 @@ struct SettingsView: View {
                             )
                         }
                     } header: {
-                        Text("数据管理").foregroundStyle(Color.brandMuted)
+                        Text("数据管理").font(.headline).foregroundStyle(Color(uiColor: .label))
                     }
 
                     // 关于与法律
@@ -190,7 +191,7 @@ struct SettingsView: View {
                         }
                         .accessibilityIdentifier("settings.aboutLegal")
                     } header: {
-                        Text("关于").foregroundStyle(Color.brandMuted)
+                        Text("关于").font(.headline).foregroundStyle(Color(uiColor: .label))
                     }
                 }
                 .font(.body)
@@ -211,6 +212,10 @@ struct SettingsView: View {
     
     // MARK: - Subscription Status Row
     
+    private var exportRow: some View {
+        SettingsRow(iconName: "upload", iconColor: .blue, title: "导出账本")
+    }
+
     private var subscriptionStatusRow: some View {
         Button {
             showSubscriptionSheet = true
@@ -225,7 +230,8 @@ struct SettingsView: View {
                         : LinearGradient(colors: [.gray, .gray], startPoint: .topLeading, endPoint: .bottomTrailing)
                     )
                     .frame(width: 30)
-                
+                    .accessibilityHidden(true)
+
                 // 状态文字
                 VStack(alignment: .leading, spacing: 2) {
                     Text(appState.subscriptionManager.subscriptionStatus.displayName)
@@ -235,31 +241,31 @@ struct SettingsView: View {
                     if appState.subscriptionManager.subscriptionStatus.isPremium {
                         if case .premium(let expiresAt) = appState.subscriptionManager.subscriptionStatus,
                            let expiry = expiresAt {
-                            Text("有效期至 \(expiry.formatted(.dateTime.year().month().day().locale(Locale(identifier: "zh_CN"))))")
+                            Text("有效期至 \(expiry.formatted(.dateTime.year().month().day()))")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.brandMuted)
                         } else if case .lifetime = appState.subscriptionManager.subscriptionStatus {
                             Text("终身有效")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.brandMuted)
                         }
                     } else {
                         Text("点击升级解锁全部功能")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.brandMuted)
                     }
                 }
                 
                 Spacer()
                 
-                // 右侧指示
-                if !appState.subscriptionManager.subscriptionStatus.isPremium {
+                // Avoid repeating the upgrade action beside the explanation at larger sizes.
+                if !appState.subscriptionManager.subscriptionStatus.isPremium && !dynamicTypeSize.isAccessibilitySize {
                     Text("升级")
                         .font(.subheadline)
                         .fontWeight(.medium)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.brandEmerald)
                 }
-                
+
                 Image(systemName: "chevron.right")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.tertiary)
@@ -284,12 +290,12 @@ private struct SettingsRow: View {
                 .frame(width: 30)
                 .accessibilityHidden(true)
             
-            Text(title)
+            Text(AppLocalization.string(title))
                 .font(.body)
                 .foregroundStyle(Color.brandInk)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title)
+        .accessibilityLabel(AppLocalization.string(title))
     }
 }
 

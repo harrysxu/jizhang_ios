@@ -179,31 +179,31 @@ class AddTransactionViewModel {
     
     var validationError: String? {
         if amount <= 0 {
-            return "请输入金额"
+            return AppLocalization.string("请输入金额")
         }
         if selectedAccount == nil {
-            return type == .transfer ? "请选择转出账户" : "请选择账户"
+            return AppLocalization.string(type == .transfer ? "请选择转出账户" : "请选择账户")
         }
         
         if type == .transfer {
             if selectedToAccount == nil {
-                return "请选择转入账户"
+                return AppLocalization.string("请选择转入账户")
             }
             if selectedAccount?.id == selectedToAccount?.id {
-                return "转出和转入账户不能相同"
+                return AppLocalization.string("转出和转入账户不能相同")
             }
             // 检查转出账户余额是否足够
             if let fromAccount = selectedAccount {
                 if fromAccount.balance < 0 {
-                    return "转出账户余额为负，无法转账"
+                    return AppLocalization.string("转出账户余额为负，无法转账")
                 }
                 if fromAccount.balance < amount {
-                    return "转出账户余额不足"
+                    return AppLocalization.string("转出账户余额不足")
                 }
             }
         } else {
             if selectedCategory == nil {
-                return "请选择分类"
+                return AppLocalization.string("请选择分类")
             }
         }
         return nil
@@ -226,7 +226,7 @@ class AddTransactionViewModel {
         }
         
         guard let selectedAccount else {
-            throw TransactionError.validationFailed("请选择账户")
+            throw TransactionError.validationFailed(AppLocalization.string("请选择账户"))
         }
 
         let draft = TransactionDraft(
@@ -287,7 +287,7 @@ class AddTransactionViewModel {
     
     var displayCategory: String {
         guard let category = selectedCategory else {
-            return "请选择"
+            return AppLocalization.string("请选择")
         }
         
         if let parent = category.parent {
@@ -307,7 +307,7 @@ enum TransactionError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingDependencies:
-            return "系统错误,请重试"
+            return AppLocalization.string("系统错误,请重试")
         case .validationFailed(let message):
             return message
         }

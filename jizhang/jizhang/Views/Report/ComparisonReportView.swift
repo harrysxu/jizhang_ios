@@ -15,6 +15,7 @@ struct ComparisonReportView: View {
     let categoryComparisons: [CategoryComparisonData]
     let comparisonType: ComparisonType
     let reportType: ReportType
+    var currencyCode: String = AppConstants.defaultCurrencyCode
     
     @State private var showAllCategories = false
     
@@ -26,22 +27,22 @@ struct ComparisonReportView: View {
         
         var currentLabel: String {
             switch self {
-            case .monthOverMonth: return "本月"
-            case .yearOverYear: return "今年"
+            case .monthOverMonth: return AppLocalization.string("本月")
+            case .yearOverYear: return AppLocalization.string("今年")
             }
         }
         
         var previousLabel: String {
             switch self {
-            case .monthOverMonth: return "上月"
-            case .yearOverYear: return "去年同期"
+            case .monthOverMonth: return AppLocalization.string("上月")
+            case .yearOverYear: return AppLocalization.string("去年同期")
             }
         }
         
         var title: String {
             switch self {
-            case .monthOverMonth: return "月度对比"
-            case .yearOverYear: return "年度同比"
+            case .monthOverMonth: return AppLocalization.string("月度对比")
+            case .yearOverYear: return AppLocalization.string("年度同比")
             }
         }
     }
@@ -67,15 +68,17 @@ struct ComparisonReportView: View {
     var body: some View {
         GlassCard(padding: Spacing.l) {
             VStack(alignment: .leading, spacing: Spacing.l) {
-                // 标题
-                HStack {
-                    Text(comparisonType.title)
-                        .font(.headline)
-                    
-                    Spacer()
-                    
-                    // 变化趋势标签
-                    trendBadge
+                let title = Text(comparisonType.title).font(.headline)
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        title.fixedSize()
+                        Spacer(minLength: Spacing.m)
+                        trendBadge.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: Spacing.s) {
+                        title
+                        trendBadge
+                    }
                 }
                 
                 // 主要对比卡片
@@ -97,22 +100,26 @@ struct ComparisonReportView: View {
     
     private var trendBadge: some View {
         let isIncrease = currentComparison.isIncrease
-        let changeRate = abs(currentComparison.changeRate)
-        
+        let color = currentComparison.difference == 0 ? Color.brandMuted : trendColor(isIncrease: isIncrease)
+
         return HStack(spacing: 4) {
-            Image(systemName: isIncrease ? "arrow.up.right" : "arrow.down.right")
-                .font(.caption2)
-            
-            Text(String(format: "%.1f%%", changeRate))
-                .font(.caption)
-                .fontWeight(.medium)
+            if currentComparison.difference == 0 {
+                Text("持平")
+            } else if let changeRate = currentComparison.changeRate {
+                Image(systemName: isIncrease ? "arrow.up.right" : "arrow.down.right")
+                    .font(.caption2)
+                Text((abs(changeRate) / 100).formatted(.percent.precision(.fractionLength(1))))
+            } else {
+                Text("新增")
+            }
         }
-        .foregroundStyle(trendColor(isIncrease: isIncrease))
+        .font(.caption.weight(.medium))
+        .foregroundStyle(color)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(
             Capsule()
-                .fill(trendColor(isIncrease: isIncrease).opacity(0.1))
+                .fill(color.opacity(0.1))
         )
     }
     
@@ -129,64 +136,15 @@ struct ComparisonReportView: View {
     // MARK: - 主要对比卡片
     
     private var mainComparisonCard: some View {
-        HStack(spacing: Spacing.m) {
-            // 当前周期
-            VStack(spacing: Spacing.xs) {
-                Text(comparisonType.currentLabel)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                
-                Text(formatAmount(currentComparison.currentAmount))
-                    .font(.title3)
-                    .fontWeight(.bold)
-                    .foregroundStyle(reportType == .expense ? Color.expenseRed : Color.incomeGreen)
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.7)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            
-            // VS 分隔
-            VStack {
-                Image(systemName: "arrow.right")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            
-            // 上一周期
-            VStack(spacing: Spacing.xs) {
-                Text(comparisonType.previousLabel)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                
-                Text(formatAmount(currentComparison.previousAmount))
-                    .font(.title3)
-                    .fontWeight(.bold)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.7)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            
-            // 差额
-            VStack(spacing: Spacing.xs) {
-                Text("差额")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                
-                HStack(spacing: 2) {
-                    Text(currentComparison.isIncrease ? "+" : "")
-                    Text(formatAmount(currentComparison.difference))
-                }
-                .font(.title3)
-                .fontWeight(.bold)
-                .foregroundStyle(trendColor(isIncrease: currentComparison.isIncrease))
-                .monospacedDigit()
-                .minimumScaleFactor(0.7)
-                .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            comparisonRow(comparisonType.currentLabel, amount: currentComparison.currentAmount,
+                          color: reportType == .expense ? .expenseRed : .incomeGreen, identifier: "comparison.currentAmount")
+            comparisonRow(comparisonType.previousLabel, amount: currentComparison.previousAmount,
+                          color: .brandMuted, identifier: "comparison.previousAmount")
+            Divider()
+            comparisonRow(AppLocalization.string("差额"), amount: currentComparison.difference,
+                          color: currentComparison.difference == 0 ? .brandMuted : trendColor(isIncrease: currentComparison.isIncrease),
+                          identifier: "comparison.difference", signed: true)
         }
         .padding(Spacing.m)
         .background(
@@ -195,6 +153,26 @@ struct ComparisonReportView: View {
         )
     }
     
+    private func comparisonRow(_ label: String, amount: Decimal, color: Color, identifier: String, signed: Bool = false) -> some View {
+        let caption = Text(label).font(.subheadline).foregroundStyle(Color.brandMuted)
+        let value = Text((signed && amount > 0 ? "+" : "") + formatAmount(amount))
+            .font(.headline)
+            .monospacedDigit()
+            .foregroundStyle(color)
+            .accessibilityIdentifier(identifier)
+        return ViewThatFits(in: .horizontal) {
+            HStack {
+                caption.fixedSize()
+                Spacer(minLength: Spacing.m)
+                value.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                caption
+                value.lineLimit(1).minimumScaleFactor(0.55)
+            }
+        }
+    }
+
     // MARK: - 对比柱状图
     
     private var comparisonBarChart: some View {
@@ -248,7 +226,13 @@ struct ComparisonReportView: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(showAllCategories ? "收起" : "查看全部 \(categoryComparisons.count) 个分类")
+                        Group {
+                            if showAllCategories {
+                                Text("收起")
+                            } else {
+                                Text("查看全部 \(categoryComparisons.count) 个分类")
+                            }
+                        }
                             .font(.caption)
                         
                         Image(systemName: showAllCategories ? "chevron.up" : "chevron.down")
@@ -286,14 +270,16 @@ struct ComparisonReportView: View {
             
             // 变化指示
             HStack(spacing: 2) {
-                if item.difference != 0 {
+                if item.difference == 0 {
+                    Text("持平").font(.caption2)
+                } else if let changeRate = item.changeRate {
                     Image(systemName: item.isIncrease ? "arrow.up" : "arrow.down")
                         .font(.caption2)
                     
-                    Text(String(format: "%.0f%%", abs(item.changeRate)))
+                    Text((abs(changeRate) / 100).formatted(.percent.precision(.fractionLength(0))))
                         .font(.caption2)
                 } else {
-                    Text("-")
+                    Text("新增")
                         .font(.caption2)
                 }
             }
@@ -306,31 +292,15 @@ struct ComparisonReportView: View {
     // MARK: - 格式化方法
     
     private func formatAmount(_ amount: Decimal) -> String {
-        let absAmount = abs(amount)
-        
-        if absAmount >= 10000 {
-            return "¥\((amount / 10000).formatted(.number.precision(.fractionLength(1))))万"
-        } else {
-            return "¥\(amount.formatted(.number.precision(.fractionLength(0))))"
-        }
+        amount.toCurrencyString(currencyCode: currencyCode)
     }
     
     private func formatCompactAmount(_ amount: Decimal) -> String {
-        if amount >= 10000 {
-            return "¥\((amount / 10000).formatted(.number.precision(.fractionLength(1))))万"
-        } else {
-            return "¥\(amount.formatted(.number.precision(.fractionLength(0))))"
-        }
+        amount.toCurrencyString(currencyCode: currencyCode)
     }
     
     private func formatYAxisValue(_ value: Double) -> String {
-        if value >= 10000 {
-            return "\(Int(value / 10000))万"
-        } else if value >= 1000 {
-            return "\(Int(value / 1000))千"
-        } else {
-            return "\(Int(value))"
-        }
+        Decimal(value).toCurrencyString(currencyCode: currencyCode)
     }
 }
 

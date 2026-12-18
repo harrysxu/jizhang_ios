@@ -438,9 +438,14 @@ struct DeleteLedgersView: View {
     // MARK: - Actions
     
     private func performDeletion() async {
+        guard appState.subscriptionManager.hasAccess(to: .deleteLedger) else {
+            errorMessage = LedgerError.premiumRequired.localizedDescription
+            showErrorAlert = true
+            return
+        }
         isDeleting = true
         progress = 0
-        progressMessage = "正在删除..."
+        progressMessage = AppLocalization.string("正在删除...")
         confirmationInput = ""
         
         let service = DataManagementService(modelContext: modelContext)

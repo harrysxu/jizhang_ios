@@ -183,7 +183,7 @@ class BudgetViewModel: ObservableObject {
         do {
             try modelContext.save()
         } catch {
-            errorMessage = "预算结转失败: \(error.localizedDescription)"
+            errorMessage = AppLocalization.format("预算结转失败: %@", error.localizedDescription)
             showError = true
         }
     }
@@ -237,15 +237,15 @@ enum BudgetError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .duplicateBudget:
-            return "该分类在此周期内已有预算"
+            return AppLocalization.string("该分类在此周期内已有预算")
         case .invalidAmount:
-            return "预算金额必须大于0"
+            return AppLocalization.string("预算金额必须大于0")
         case .invalidPeriod:
-            return "无效的预算周期"
+            return AppLocalization.string("无效的预算周期")
         case .crossLedgerRelationship:
-            return "预算和分类必须属于同一个账本"
+            return AppLocalization.string("预算和分类必须属于同一个账本")
         case .freeLimitReached:
-            return "免费版可创建 1 个预算，升级后可创建更多预算"
+            return AppLocalization.string("免费版可创建 1 个预算，升级后可创建更多预算")
         }
     }
 }

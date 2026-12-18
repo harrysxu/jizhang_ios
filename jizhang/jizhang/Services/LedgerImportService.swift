@@ -56,7 +56,7 @@ class LedgerImportService {
     ///   - newName: 可选的新账本名称（用于处理重名）
     /// - Returns: 导入的账本
     func importLedger(from data: Data, newName: String? = nil) throws -> Ledger {
-        progressHandler?(0.05, "正在解析数据...")
+        progressHandler?(0.05, AppLocalization.string("正在解析数据..."))
         let exportData = try decodeAndValidate(data)
         let importContext = ModelContext(modelContext.container)
         let worker = LedgerImportService(modelContext: importContext)
@@ -68,7 +68,7 @@ class LedgerImportService {
                 predicate: #Predicate { $0.id == importedID }
             )
             guard let importedLedger = try modelContext.fetch(descriptor).first else {
-                throw LedgerImportError.saveFailed("保存后无法重新读取账本")
+                throw LedgerImportError.saveFailed(AppLocalization.string("保存后无法重新读取账本"))
             }
             return importedLedger
         } catch {
@@ -82,7 +82,7 @@ class LedgerImportService {
         newName: String?
     ) throws -> UUID {
         
-        progressHandler?(0.1, "正在创建账本...")
+        progressHandler?(0.1, AppLocalization.string("正在创建账本..."))
         
         // 2. 创建新账本
         let ledgerName = newName ?? generateUniqueName(for: exportData.ledger.name)
@@ -99,7 +99,7 @@ class LedgerImportService {
         
         modelContext.insert(newLedger)
         
-        progressHandler?(0.2, "正在导入账户...")
+        progressHandler?(0.2, AppLocalization.string("正在导入账户..."))
         
         // 3. 创建映射表
         var accountMap: [UUID: Account] = [:]
@@ -112,7 +112,7 @@ class LedgerImportService {
             accountMap[accountDTO.id] = account
         }
         
-        progressHandler?(0.35, "正在导入分类...")
+        progressHandler?(0.35, AppLocalization.string("正在导入分类..."))
         
         // 5. 创建分类（先创建父分类，再创建子分类）
         // 5.1 首先创建所有父分类（parentId为nil的）
@@ -130,7 +130,7 @@ class LedgerImportService {
             categoryMap[categoryDTO.id] = category
         }
         
-        progressHandler?(0.5, "正在导入标签...")
+        progressHandler?(0.5, AppLocalization.string("正在导入标签..."))
         
         // 6. 创建标签
         for tagDTO in exportData.tags {
@@ -138,7 +138,7 @@ class LedgerImportService {
             tagMap[tagDTO.id] = tag
         }
         
-        progressHandler?(0.65, "正在导入交易记录...")
+        progressHandler?(0.65, AppLocalization.string("正在导入交易记录..."))
         
         // 7. 创建交易
         let totalTransactions = exportData.transactions.count
@@ -154,18 +154,21 @@ class LedgerImportService {
             // 更新进度
             if totalTransactions > 0 && index % 100 == 0 {
                 let transactionProgress = 0.65 + (Double(index) / Double(totalTransactions)) * 0.2
-                progressHandler?(transactionProgress, "正在导入交易记录 (\(index)/\(totalTransactions))...")
+                progressHandler?(
+                    transactionProgress,
+                    AppLocalization.format("正在导入交易记录 (%lld/%lld)...", Int64(index), Int64(totalTransactions))
+                )
             }
         }
         
-        progressHandler?(0.85, "正在导入预算...")
+        progressHandler?(0.85, AppLocalization.string("正在导入预算..."))
         
         // 8. 创建预算
         for budgetDTO in exportData.budgets {
             createBudget(from: budgetDTO, ledger: newLedger, categoryMap: categoryMap)
         }
         
-        progressHandler?(0.95, "正在保存数据...")
+        progressHandler?(0.95, AppLocalization.string("正在保存数据..."))
         
         do {
             try modelContext.save()
@@ -174,7 +177,7 @@ class LedgerImportService {
             throw LedgerImportError.saveFailed(error.localizedDescription)
         }
         
-        progressHandler?(1.0, "导入完成")
+        progressHandler?(1.0, AppLocalization.string("导入完成"))
         
         return newLedger.id
     }
@@ -194,11 +197,11 @@ class LedgerImportService {
         }
         if exportData.version == "2.0" {
             guard let expectedChecksum = exportData.checksum else {
-                throw LedgerImportError.dataCorrupted("备份缺少校验和")
+                throw LedgerImportError.dataCorrupted(AppLocalization.string("备份缺少校验和"))
             }
             let actualChecksum = try exportData.calculatedChecksum()
             guard expectedChecksum == actualChecksum else {
-                throw LedgerImportError.dataCorrupted("校验和不匹配，文件可能已损坏")
+                throw LedgerImportError.dataCorrupted(AppLocalization.string("校验和不匹配，文件可能已损坏"))
             }
             let expectedManifest = BackupManifest(
                 accountCount: exportData.accounts.count,
@@ -208,7 +211,7 @@ class LedgerImportService {
                 tagCount: exportData.tags.count
             )
             guard exportData.manifest == expectedManifest else {
-                throw LedgerImportError.dataCorrupted("数据计数与清单不一致")
+                throw LedgerImportError.dataCorrupted(AppLocalization.string("数据计数与清单不一致"))
             }
         }
 
@@ -228,53 +231,53 @@ class LedgerImportService {
         let tagIDs = Set(data.tags.map(\.id))
 
         guard data.accounts.allSatisfy({ AccountType(rawValue: $0.type) != nil }) else {
-            throw LedgerImportError.dataCorrupted("包含未知账户类型")
+            throw LedgerImportError.dataCorrupted(AppLocalization.string("包含未知账户类型"))
         }
         guard data.categories.allSatisfy({ CategoryType(rawValue: $0.type) != nil }) else {
-            throw LedgerImportError.dataCorrupted("包含未知分类类型")
+            throw LedgerImportError.dataCorrupted(AppLocalization.string("包含未知分类类型"))
         }
         for category in data.categories {
             if let parentID = category.parentId {
                 guard parentID != category.id, categoryIDs.contains(parentID) else {
-                    throw LedgerImportError.dataCorrupted("分类父级引用无效")
+                    throw LedgerImportError.dataCorrupted(AppLocalization.string("分类父级引用无效"))
                 }
             }
         }
 
         for transaction in data.transactions {
             guard let type = TransactionType(rawValue: transaction.type) else {
-                throw LedgerImportError.dataCorrupted("包含未知交易类型")
+                throw LedgerImportError.dataCorrupted(AppLocalization.string("包含未知交易类型"))
             }
             guard transaction.amount != 0,
                   transaction.tagIds.allSatisfy(tagIDs.contains),
                   transaction.categoryId.map(categoryIDs.contains) ?? true,
                   transaction.fromAccountId.map(accountIDs.contains) ?? true,
                   transaction.toAccountId.map(accountIDs.contains) ?? true else {
-                throw LedgerImportError.dataCorrupted("交易包含缺失引用或无效金额")
+                throw LedgerImportError.dataCorrupted(AppLocalization.string("交易包含缺失引用或无效金额"))
             }
             switch type {
             case .expense:
                 guard transaction.amount > 0,
                       transaction.fromAccountId != nil,
                       transaction.categoryId != nil else {
-                    throw LedgerImportError.dataCorrupted("支出交易缺少账户或分类")
+                    throw LedgerImportError.dataCorrupted(AppLocalization.string("支出交易缺少账户或分类"))
                 }
             case .income:
                 guard transaction.amount > 0,
                       transaction.fromAccountId != nil || transaction.toAccountId != nil,
                       transaction.categoryId != nil else {
-                    throw LedgerImportError.dataCorrupted("收入交易缺少账户或分类")
+                    throw LedgerImportError.dataCorrupted(AppLocalization.string("收入交易缺少账户或分类"))
                 }
             case .transfer:
                 guard transaction.amount > 0,
                       let fromID = transaction.fromAccountId,
                       let toID = transaction.toAccountId,
                       fromID != toID else {
-                    throw LedgerImportError.dataCorrupted("转账交易账户引用无效")
+                    throw LedgerImportError.dataCorrupted(AppLocalization.string("转账交易账户引用无效"))
                 }
             case .adjustment:
                 guard transaction.fromAccountId != nil || transaction.toAccountId != nil else {
-                    throw LedgerImportError.dataCorrupted("调整交易缺少账户")
+                    throw LedgerImportError.dataCorrupted(AppLocalization.string("调整交易缺少账户"))
                 }
             }
         }
@@ -284,14 +287,14 @@ class LedgerImportService {
                   BudgetPeriod(rawValue: budget.period) != nil,
                   budget.endDate > budget.startDate,
                   budget.categoryId.map(categoryIDs.contains) == true else {
-                throw LedgerImportError.dataCorrupted("预算周期、金额或分类引用无效")
+                throw LedgerImportError.dataCorrupted(AppLocalization.string("预算周期、金额或分类引用无效"))
             }
         }
     }
 
     private func requireUnique(_ ids: [UUID], entity: String) throws {
         guard Set(ids).count == ids.count else {
-            throw LedgerImportError.dataCorrupted("\(entity)包含重复 ID")
+            throw LedgerImportError.dataCorrupted(AppLocalization.format("%@包含重复 ID", AppLocalization.string(entity)))
         }
     }
     
@@ -535,19 +538,19 @@ struct ImportPreview {
     
     var summary: String {
         var parts: [String] = []
-        if accountCount > 0 { parts.append("\(accountCount) 个账户") }
-        if categoryCount > 0 { parts.append("\(categoryCount) 个分类") }
-        if transactionCount > 0 { parts.append("\(transactionCount) 笔交易") }
-        if budgetCount > 0 { parts.append("\(budgetCount) 个预算") }
-        if tagCount > 0 { parts.append("\(tagCount) 个标签") }
-        return parts.isEmpty ? "无数据" : parts.joined(separator: "、")
+        if accountCount > 0 { parts.append(AppLocalization.format("%lld 个账户", accountCount)) }
+        if categoryCount > 0 { parts.append(AppLocalization.format("%lld 个分类", categoryCount)) }
+        if transactionCount > 0 { parts.append(AppLocalization.format("%lld 笔交易", transactionCount)) }
+        if budgetCount > 0 { parts.append(AppLocalization.format("%lld 个预算", budgetCount)) }
+        if tagCount > 0 { parts.append(AppLocalization.format("%lld 个标签", tagCount)) }
+        return parts.isEmpty ? AppLocalization.string("无数据") : ListFormatter.localizedString(byJoining: parts)
     }
     
     var formattedExportDate: String {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
-        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.locale = .current
         return formatter.string(from: exportDate)
     }
 }
@@ -563,13 +566,13 @@ enum LedgerImportError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .decodingFailed(let reason):
-            return "数据解析失败: \(reason)"
+            return AppLocalization.format("数据解析失败: %@", reason)
         case .invalidVersion(let version):
-            return "不支持的文件版本: \(version)"
+            return AppLocalization.format("不支持的文件版本: %@", version)
         case .dataCorrupted(let reason):
-            return "数据损坏: \(reason)"
+            return AppLocalization.format("数据损坏: %@", reason)
         case .saveFailed(let reason):
-            return "保存失败: \(reason)"
+            return AppLocalization.format("保存失败: %@", reason)
         }
     }
 }

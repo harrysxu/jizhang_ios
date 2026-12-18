@@ -14,6 +14,10 @@ enum TimeRange: String, CaseIterable {
     case last6Months = "近半年"
     case thisYear = "今年"
     case custom = "自定义"
+
+    var displayName: String {
+        AppLocalization.string(rawValue)
+    }
     
     var dateRange: (start: Date, end: Date) {
         let calendar = Calendar.current
@@ -67,7 +71,7 @@ struct TimeRangePicker: View {
                         Button {
                             selectedRange = range
                         } label: {
-                            Text(range.rawValue)
+                            Text(range.displayName)
                                 .font(.subheadline)
                                 .fontWeight(selectedRange == range ? .semibold : .regular)
                                 .foregroundStyle(selectedRange == range ? .white : .primary)
@@ -86,7 +90,7 @@ struct TimeRangePicker: View {
                         showCustomDatePicker = true
                     } label: {
                         HStack(spacing: 4) {
-                            Text(TimeRange.custom.rawValue)
+                            Text(TimeRange.custom.displayName)
                                 .font(.subheadline)
                                 .fontWeight(selectedRange == .custom ? .semibold : .regular)
                             Image(systemName: "calendar")
@@ -150,9 +154,9 @@ struct CustomDateRangeSheet: View {
             Form {
                 Section {
                     DatePicker("开始日期", selection: $startDate, displayedComponents: .date)
-                        .environment(\.locale, Locale(identifier: "zh_CN"))
+
                     DatePicker("结束日期", selection: $endDate, displayedComponents: .date)
-                        .environment(\.locale, Locale(identifier: "zh_CN"))
+
                 }
             }
         }

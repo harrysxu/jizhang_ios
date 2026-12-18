@@ -27,13 +27,14 @@
 			</array>
 		</dict>
 		
-		<!-- UserDefaults访问 - 访问App自己的UserDefaults -->
+		<!-- 主应用偏好及与小组件、快捷指令共享的账本选择 -->
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>CA92.1</string>
+				<string>1C8F.1</string>
 			</array>
 		</dict>
 		

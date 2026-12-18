@@ -127,7 +127,8 @@ private struct BudgetContentView: View {
             BudgetOverviewCard(
                 totalBudget: totalBudget,
                 totalUsed: totalUsed,
-                remainingDays: remainingDays
+                remainingDays: remainingDays,
+                currencyCode: appState.currentLedger?.currencyCode ?? AppConstants.defaultCurrencyCode
             )
             .padding(.horizontal, Spacing.m)
             .padding(.top, Spacing.s)

@@ -18,9 +18,9 @@ enum BudgetPeriod: String, Codable {
     
     var displayName: String {
         switch self {
-        case .monthly: return "每月"
-        case .yearly: return "每年"
-        case .custom: return "自定义"
+        case .monthly: return AppLocalization.string("每月")
+        case .yearly: return AppLocalization.string("每年")
+        case .custom: return AppLocalization.string("自定义")
         }
     }
 }
@@ -180,10 +180,10 @@ enum BudgetStatus {
     
     var displayName: String {
         switch self {
-        case .safe: return "安全"
-        case .caution: return "注意"
-        case .warning: return "预警"
-        case .exceeded: return "超支"
+        case .safe: return AppLocalization.string("安全")
+        case .caution: return AppLocalization.string("注意")
+        case .warning: return AppLocalization.string("预警")
+        case .exceeded: return AppLocalization.string("超支")
         }
     }
 }

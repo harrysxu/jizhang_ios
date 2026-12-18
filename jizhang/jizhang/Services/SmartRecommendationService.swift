@@ -132,7 +132,7 @@ class SmartRecommendationService {
         }
         
         for name in defaultNames {
-            if let category = findCategory(named: name, in: ledger) {
+            if let category = findCategory(named: name, in: ledger, type: type == .expense ? .expense : .income) {
                 return category
             }
         }
@@ -140,12 +140,14 @@ class SmartRecommendationService {
         return (ledger.categories ?? []).first { $0.type == (type == .expense ? .expense : .income) }
     }
     
-    private func findCategory(named name: String, in ledger: Ledger) -> Category? {
+    private func findCategory(named name: String, in ledger: Ledger, type: CategoryType = .expense) -> Category? {
+        // Match only exact seed names across supported languages. Never rename a stored category.
+        let candidates = AppLocalization.seedNames(for: name)
         return (ledger.categories ?? []).first { category in
-            category.name.contains(name) || name.contains(category.name)
+            category.type == type && !category.isHidden && candidates.contains(category.name)
         }
     }
-    
+
     // MARK: - 账户推荐
     
     /// 推荐账户(基于最近使用)

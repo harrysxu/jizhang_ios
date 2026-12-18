@@ -38,6 +38,17 @@ struct BudgetFormSheet: View {
     private var currentLedger: Ledger? {
         budget?.ledger ?? appState.currentLedger
     }
+
+    private var currencyCode: String {
+        currentLedger?.currencyCode ?? AppConstants.defaultCurrencyCode
+    }
+
+    private var currencySymbol: String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .currency
+        formatter.currencyCode = currencyCode
+        return formatter.currencySymbol ?? currencyCode
+    }
     
     // 只显示一级分类且为支出类型
     private var expenseParentCategories: [Category] {
@@ -49,9 +60,13 @@ struct BudgetFormSheet: View {
         }
     }
     
+    private var enteredBudget: Decimal? {
+        AmountEntry.budget(amount, existing: budget?.amount, currencyCode: currencyCode)
+    }
+
     private var isValid: Bool {
         guard selectedCategory != nil,
-              let amountValue = Decimal(string: amount),
+              let amountValue = enteredBudget,
               amountValue > 0,
               selectedPeriod != .custom || endDate > startDate else {
             return false
@@ -91,13 +106,18 @@ struct BudgetFormSheet: View {
                 // 预算金额
                 Section("预算金额") {
                     HStack {
-                        Text("¥")
+                        Text(currencySymbol)
                             .foregroundStyle(.secondary)
-                        TextField("0.00", text: $amount)
+                        TextField("0", text: $amount)
                             .accessibilityLabel("预算金额")
                             .accessibilityIdentifier("budget.amount")
-                            .keyboardType(.decimalPad)
+                            .keyboardType(currencyCode == "JPY" ? .numberPad : .decimalPad)
                             .monospacedDigit()
+                    }
+                    if !amount.isEmpty && enteredBudget == nil {
+                        Text("请输入有效的预算金额。")
+                            .font(.footnote)
+                            .foregroundStyle(.red)
                     }
                 }
                 
@@ -111,16 +131,16 @@ struct BudgetFormSheet: View {
                     .pickerStyle(.segmented)
                     
                     DatePicker("开始日期", selection: $startDate, displayedComponents: .date)
-                        .environment(\.locale, Locale(identifier: "zh_CN"))
+
                     
                     if selectedPeriod == .custom {
                         DatePicker("结束日期", selection: $endDate, displayedComponents: .date)
-                            .environment(\.locale, Locale(identifier: "zh_CN"))
+
                     } else {
                         HStack {
                             Text("结束日期")
                             Spacer()
-                            Text(calculateEndDate().toString(format: "yyyy年M月d日"))
+                            Text(calculateEndDate().formatted(.dateTime.year().month().day()))
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -131,9 +151,11 @@ struct BudgetFormSheet: View {
                     Toggle("启用结转", isOn: $enableRollover)
                         .disabled(!appState.subscriptionManager.subscriptionStatus.isPremium)
                 } footer: {
-                    Text(appState.subscriptionManager.subscriptionStatus.isPremium
-                         ? "启用后，预算周期结束时会将剩余金额结转到下一周期"
-                         : "预算结转属于会员高级能力")
+                    if appState.subscriptionManager.subscriptionStatus.isPremium {
+                        Text("启用后，预算周期结束时会将剩余金额结转到下一周期")
+                    } else {
+                        Text("预算结转属于会员高级能力")
+                    }
                 }
             }
         }
@@ -151,7 +173,7 @@ struct BudgetFormSheet: View {
     private func loadBudget() {
         if let budget = budget {
             selectedCategory = budget.category
-            amount = budget.amount.formatted(.number.precision(.fractionLength(0...2)))
+            amount = AmountEntry.editableText(budget.amount)
             selectedPeriod = budget.period
             startDate = budget.startDate
             endDate = budget.endDate
@@ -177,9 +199,9 @@ struct BudgetFormSheet: View {
     
     private func saveBudget() {
         guard let category = selectedCategory,
-              let amountValue = Decimal(string: amount),
+              let amountValue = enteredBudget,
               let ledger = currentLedger else {
-            errorMessage = "请完整填写所有信息"
+            errorMessage = AppLocalization.string("请完整填写所有信息")
             showError = true
             return
         }

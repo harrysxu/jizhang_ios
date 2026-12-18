@@ -17,8 +17,8 @@ enum CategoryType: String, Codable {
     
     var displayName: String {
         switch self {
-        case .expense: return "支出"
-        case .income: return "收入"
+        case .expense: return AppLocalization.string("支出")
+        case .income: return AppLocalization.string("收入")
         }
     }
     

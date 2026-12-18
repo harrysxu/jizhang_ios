@@ -1,0 +1,83 @@
+{
+  "sourceLanguage": "zh-Hans",
+  "strings": {
+    "在${applicationName}记一笔": {
+      "comment": "Shortcut phrase for adding an expense.",
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Log an expense in ${applicationName}",
+              "Add an expense with ${applicationName}",
+              "Record spending in ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "在${applicationName}记一笔",
+              "用${applicationName}添加支出",
+              "在${applicationName}添加一笔支出",
+              "用${applicationName}记账",
+              "打开${applicationName}记账"
+            ]
+          }
+        }
+      }
+    },
+    "在${applicationName}查看今日支出": {
+      "comment": "Shortcut phrase for checking today’s spending.",
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Check today’s spending in ${applicationName}",
+              "How much did I spend today in ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "在${applicationName}查看今日支出",
+              "用${applicationName}查看今天花了多少",
+              "${applicationName}今日花费",
+              "查看${applicationName}今日支出"
+            ]
+          }
+        }
+      }
+    },
+    "在${applicationName}查看预算": {
+      "comment": "Shortcut phrase for checking the current budget.",
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Check my budget in ${applicationName}",
+              "How much budget do I have left in ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "在${applicationName}查看预算",
+              "用${applicationName}查询预算",
+              "${applicationName}预算情况",
+              "查看${applicationName}预算"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version": "1.3"
+}

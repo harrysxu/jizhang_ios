@@ -31,10 +31,7 @@ struct LedgerExportView: View {
     
     @State private var showErrorAlert = false
     @State private var errorMessage = ""
-    
-    @State private var showSuccessAlert = false
-    @State private var exportedLedgerName = ""
-    
+
     var body: some View {
         VStack(spacing: 0) {
             // 自定义导航栏
@@ -77,8 +74,8 @@ struct LedgerExportView: View {
             }
         }
         .sheet(isPresented: $showShareSheet, onDismiss: {
-            // ShareSheet 关闭后显示成功提示
-            showSuccessAlert = true
+            if let url = exportedFileURL { try? FileManager.default.removeItem(at: url) }
+            exportedFileURL = nil
         }) {
             if let url = exportedFileURL {
                 ShareSheet(activityItems: [url])
@@ -88,13 +85,6 @@ struct LedgerExportView: View {
             Button("确定", role: .cancel) { }
         } message: {
             Text(errorMessage)
-        }
-        .alert("导出成功", isPresented: $showSuccessAlert) {
-            Button("确定") {
-                dismiss()
-            }
-        } message: {
-            Text("账本「\(exportedLedgerName)」的数据已成功导出，您可以将文件保存到文件App或分享给他人。")
         }
     }
     
@@ -110,7 +100,7 @@ struct LedgerExportView: View {
                 Text("导出账本数据")
                     .font(.headline)
                     .foregroundStyle(.white)
-                Text("将账本的所有数据（账户、分类、交易、预算等）导出为文件")
+                Text("备份含账户、流水和预算等财务信息，请妥善保管。导入备份需要高级版。")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.9))
             }
@@ -118,7 +108,7 @@ struct LedgerExportView: View {
             Spacer()
         }
         .padding()
-        .background(Color.blue)
+        .background(Color.primaryBlue)
     }
     
     // MARK: - Ledger List Content
@@ -143,7 +133,7 @@ struct LedgerExportView: View {
                 Text("选择要导出的账本")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
+                    .accessibilityIdentifier("ledger.export.selection")
                     .padding(.horizontal, 20)
                     .padding(.top, 16)
                     .padding(.bottom, 8)
@@ -172,11 +162,10 @@ struct LedgerExportView: View {
                     
                     VStack(alignment: .leading, spacing: 4) {
                         Label("导出文件格式为 .jizhang（JSON格式）", systemImage: "doc.text")
-                        Label("包含账本的所有数据", systemImage: "archivebox")
-                        Label("可通过「导入账本」功能恢复数据", systemImage: "arrow.down.doc")
+                        Label("高级版可通过「导入账本」恢复数据", systemImage: "arrow.down.doc")
                     }
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color.brandMuted)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 16)
@@ -200,7 +189,7 @@ struct LedgerExportView: View {
                 // 选择指示器
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
-                    .foregroundStyle(isSelected ? .blue : .secondary)
+                    .foregroundStyle(isSelected ? Color.brandEmerald : Color.secondary)
                 
                 // 账本图标
                 Image(systemName: ledger.iconName)
@@ -215,7 +204,9 @@ struct LedgerExportView: View {
                             .font(.headline)
                             .foregroundStyle(.primary)
                         
-                        if ledger.isDefault {
+                        if ledger.isArchived {
+                            Text("已归档").font(.caption)
+                        } else if ledger.isDefault {
                             Text("默认")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(Color.primaryBlue)
@@ -230,18 +221,18 @@ struct LedgerExportView: View {
                     
                     Text(statistics.summary)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.brandMuted)
                     
                     Text("创建于 \(ledger.createdAt.formatted(date: .abbreviated, time: .omitted))")
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(Color.brandMuted)
                 }
                 
                 Spacer()
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
-            .background(isSelected ? Color.blue.opacity(0.1) : Color.clear)
+            .background(isSelected ? Color.primaryBlue.opacity(0.1) : Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -252,7 +243,13 @@ struct LedgerExportView: View {
     private var exportButtonBar: some View {
         VStack(spacing: 0) {
             Divider()
-            
+            Label("文件为明文，请仅分享给可信对象", systemImage: "exclamationmark.shield")
+                .font(.footnote)
+                .foregroundStyle(Color.brandInk)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Spacing.l)
+                .padding(.top, Spacing.s)
+
             Button {
                 Task {
                     await performExport()
@@ -267,11 +264,12 @@ struct LedgerExportView: View {
                 .padding(.vertical, 16)
                 .background(
                     Capsule()
-                        .fill(canExport ? Color.blue : Color.gray)
+                        .fill(canExport ? Color.primaryBlue : Color.gray)
                 )
                 .foregroundStyle(.white)
             }
             .disabled(!canExport)
+            .accessibilityIdentifier("ledger.export.backup")
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .padding(.bottom, 16)
@@ -306,7 +304,7 @@ struct LedgerExportView: View {
     // MARK: - Computed Properties
     
     private var availableLedgers: [Ledger] {
-        ledgers.filter { !$0.isArchived }
+        ledgers
     }
     
     private var canExport: Bool {
@@ -317,10 +315,15 @@ struct LedgerExportView: View {
     
     private func performExport() async {
         guard let ledger = selectedLedger else { return }
+        guard appState.subscriptionManager.ledgerAccess(count: ledgers.count).canExportBackup else {
+            errorMessage = LedgerError.premiumRequired.localizedDescription
+            showErrorAlert = true
+            return
+        }
         
         isExporting = true
         progress = 0
-        progressMessage = "正在准备导出..."
+        progressMessage = AppLocalization.string("正在准备导出...")
         
         let service = LedgerExportService()
         service.progressHandler = { prog, message in
@@ -340,7 +343,6 @@ struct LedgerExportView: View {
             let fileURL = try service.createTemporaryFile(for: ledger, data: data)
             
             exportedFileURL = fileURL
-            exportedLedgerName = ledger.name
             
             HapticManager.success()
             

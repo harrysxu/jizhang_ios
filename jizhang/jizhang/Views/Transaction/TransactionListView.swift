@@ -13,10 +13,12 @@ struct TransactionListView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(AppState.self) private var appState
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     
     @Query(sort: \Transaction.date, order: .reverse) private var allTransactions: [Transaction]
     
     @State private var searchText = ""
+    @State private var isSearchPresented = false
     @State private var selectedType: TransactionType? = nil
     @State private var selectedMonth = Date()  // 选中的月份
     @State private var showExportOptions = false
@@ -28,21 +30,13 @@ struct TransactionListView: View {
     // MARK: - Computed Properties
     
     private var dateRange: (start: Date, end: Date) {
-        let calendar = Calendar.current
-        let components = calendar.dateComponents([.year, .month], from: selectedMonth)
-        let startOfMonth = calendar.date(from: components)!
-        let endOfMonth = calendar.date(byAdding: DateComponents(month: 1, day: -1), to: startOfMonth)!
-        return (startOfMonth, endOfMonth)
+        ReportPeriod.month.range(containing: selectedMonth)
     }
-    
+
     private var filteredTransactions: [Transaction] {
-        var result = allTransactions
-        
-        // 按账本过滤
-        if let currentLedger = appState.currentLedger {
-            result = result.filter { $0.ledger?.id == currentLedger.id }
-        }
-        
+        guard let currentLedger = appState.currentLedger else { return [] }
+        var result = allTransactions.filter { $0.ledger?.id == currentLedger.id }
+
         // 按时间范围筛选
         let range = dateRange
         result = result.filter { $0.date >= range.start && $0.date <= range.end }
@@ -99,101 +93,55 @@ struct TransactionListView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                // 自定义导航栏 - 无胶囊背景
-                CustomNavigationBar(title: nil) {
-                    Button {
-                        if appState.subscriptionManager.hasAccess(to: .exportData) {
-                            showExportOptions = true
-                        } else {
-                            HapticManager.light()
-                            showSubscriptionSheet = true
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "square.and.arrow.up")
-                            if !appState.subscriptionManager.hasAccess(to: .exportData) {
-                                Image(systemName: "crown.fill")
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(.orange)
-                            }
-                        }
-                    }
+                if !focusOnResults {
+                    listControls
                 }
 
-                if horizontalSizeClass == .regular {
-                    HStack(spacing: Spacing.s) {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(Color.brandMuted)
-                            .accessibilityHidden(true)
-                        TextField("分类、备注或账户", text: $searchText, axis: .vertical)
-                            .textFieldStyle(.plain)
-                            .lineLimit(1...2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityLabel("搜索流水")
-                            .accessibilityIdentifier("transactions.search")
-                        if !searchText.isEmpty {
-                            Button {
-                                searchText = ""
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(Color.brandMuted)
-                            .accessibilityLabel("清除搜索")
-                        }
-                    }
-                    .padding(.vertical, Spacing.s)
-                    .frame(minHeight: 44)
-                    .padding(.horizontal, Spacing.m)
-                    .background(Color(.secondarySystemGroupedBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: CornerRadius.small))
-                    .padding(.horizontal, Spacing.m)
-                }
-                
-                // 月份选择器 (参考UI样式: 2026-01格式)
-                MonthYearPicker(selectedDate: $selectedMonth)
-                    .padding(.vertical, Spacing.s)
-                
-                // 类型筛选（全部、支出、收入、转账）
-                Picker("流水类型", selection: $selectedType) {
-                    Text("全部").tag(nil as TransactionType?)
-                    Text("支出").tag(TransactionType.expense as TransactionType?)
-                    Text("收入").tag(TransactionType.income as TransactionType?)
-                    Text("转账").tag(TransactionType.transfer as TransactionType?)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, Spacing.m)
-                .padding(.vertical, Spacing.s)
-                
-                Divider()
-                
                 // 流水列表
                 if filteredTransactions.isEmpty {
-                    VStack(spacing: Spacing.m) {
-                        Image(systemName: "doc.text.magnifyingglass")
-                            .font(.largeTitle)
-                            .foregroundStyle(Color.brandMuted)
-                            .accessibilityHidden(true)
-                        Text(searchText.isEmpty ? "暂无流水记录" : "未找到匹配的流水")
+                    ScrollView {
+                        VStack(spacing: Spacing.m) {
+                            Image(systemName: "doc.text.magnifyingglass")
+                                .font(.largeTitle)
+                                .foregroundStyle(Color.brandMuted)
+                                .accessibilityHidden(true)
+                            Group {
+                                if searchText.isEmpty {
+                                    Text("暂无流水记录")
+                                } else {
+                                    Text("未找到匹配的流水")
+                                }
+                            }
                             .font(.title3.weight(.semibold))
                             .multilineTextAlignment(.center)
-                        Text(searchText.isEmpty ? "点击 + 添加第一笔记录" : "尝试调整筛选条件")
+                            Group {
+                                if searchText.isEmpty {
+                                    Text("点击 + 添加第一笔记录")
+                                } else {
+                                    Text("尝试调整筛选条件")
+                                }
+                            }
                             .font(.body)
                             .foregroundStyle(Color.brandMuted)
                             .multilineTextAlignment(.center)
+                        }
+                        .padding(Spacing.xl)
+                        .frame(maxWidth: .infinity)
+                        .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(Spacing.xl)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .defaultScrollAnchor(.center)
                 } else {
                     ScrollView {
-                        LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+                        // 大字号下让日期随列表滚走，搜索时给结果行留出可点击的空间。
+                        LazyVStack(spacing: 0, pinnedViews: dynamicTypeSize.isAccessibilitySize ? [] : [.sectionHeaders]) {
                             ForEach(groupedTransactions, id: \.date) { group in
                                 Section {
                                     transactionRows(group.transactions)
                                 } header: {
                                     TransactionSectionHeader(
                                         date: group.date,
-                                        totalExpense: calculateExpense(group.transactions)
+                                        totalExpense: calculateExpense(group.transactions),
+                                        currencyCode: appState.currentLedger?.currencyCode ?? AppConstants.defaultCurrencyCode
                                     )
                                     .background(Color(.systemGroupedBackground))
                                 }
@@ -204,7 +152,7 @@ struct TransactionListView: View {
                 }
             }
             .navigationBarHidden(true)
-            .searchable(text: $searchText, prompt: "分类、备注或账户")
+            .searchable(text: $searchText, isPresented: $isSearchPresented, prompt: "分类、备注或账户")
             .sheet(isPresented: $showExportOptions) {
                 exportOptionsSheet
             }
@@ -215,6 +163,82 @@ struct TransactionListView: View {
                 SubscriptionView()
             }
         }
+    }
+
+    // 紧凑宽度下，辅助字号与键盘会把首条流水挤出可见区域。
+    private var focusOnResults: Bool {
+        horizontalSizeClass == .compact && dynamicTypeSize.isAccessibilitySize && isSearchPresented
+    }
+
+    @ViewBuilder
+    private var listControls: some View {
+        // 自定义导航栏 - 无胶囊背景
+        CustomNavigationBar(title: nil) {
+            Button {
+                if appState.subscriptionManager.hasAccess(to: .exportData) {
+                    showExportOptions = true
+                } else {
+                    HapticManager.light()
+                    showSubscriptionSheet = true
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "square.and.arrow.up")
+                    if !appState.subscriptionManager.hasAccess(to: .exportData) {
+                        Image(systemName: "crown.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.orange)
+                    }
+                }
+            }
+        }
+
+        if horizontalSizeClass == .regular {
+            HStack(spacing: Spacing.s) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(Color.brandMuted)
+                    .accessibilityHidden(true)
+                TextField("分类、备注或账户", text: $searchText, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .lineLimit(1...2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel("搜索流水")
+                    .accessibilityIdentifier("transactions.search")
+                if !searchText.isEmpty {
+                    Button {
+                        searchText = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.brandMuted)
+                    .accessibilityLabel("清除搜索")
+                }
+            }
+            .padding(.vertical, Spacing.s)
+            .frame(minHeight: 44)
+            .padding(.horizontal, Spacing.m)
+            .background(Color(.secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: CornerRadius.small))
+            .padding(.horizontal, Spacing.m)
+        }
+
+        // 月份选择器 (参考UI样式: 2026-01格式)
+        MonthYearPicker(selectedDate: $selectedMonth)
+            .padding(.vertical, Spacing.s)
+
+        // 类型筛选（全部、支出、收入、转账）
+        Picker("流水类型", selection: $selectedType) {
+            Text("全部").tag(nil as TransactionType?)
+            Text("支出").tag(TransactionType.expense as TransactionType?)
+            Text("收入").tag(TransactionType.income as TransactionType?)
+            Text("转账").tag(TransactionType.transfer as TransactionType?)
+        }
+        .pickerStyle(.segmented)
+        .padding(.horizontal, Spacing.m)
+        .padding(.vertical, Spacing.s)
+
+        Divider()
     }
 
     @ViewBuilder
@@ -317,9 +341,9 @@ struct TransactionListView: View {
             Form {
                 Section {
                     DatePicker("开始日期", selection: $exportStartDate, displayedComponents: .date)
-                        .environment(\.locale, Locale(identifier: "zh_CN"))
+
                     DatePicker("结束日期", selection: $exportEndDate, displayedComponents: .date)
-                        .environment(\.locale, Locale(identifier: "zh_CN"))
+
                 } header: {
                     Text("选择时间范围")
                 }
@@ -334,7 +358,7 @@ struct TransactionListView: View {
                     }
                 }
             }
-            .environment(\.locale, Locale(identifier: "zh_CN"))
+
         }
         .background(Color(.systemGroupedBackground))
         .presentationDetents([.medium])
@@ -343,21 +367,11 @@ struct TransactionListView: View {
     // MARK: - Methods
     
     private func formatTime(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: date)
+        date.timeString
     }
     
     private func formatAmount(_ transaction: Transaction) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.currencyCode = transaction.fromAccount?.ledger?.currencyCode ?? "CNY"
-        
-        let sign = transaction.type == .expense ? "-" : (transaction.type == .income ? "+" : "")
-        let amount = formatter.string(from: transaction.amount as NSDecimalNumber) ?? "¥0"
-        
-        return sign + amount
+        transaction.displayAmount
     }
     
     private func amountColor(for transaction: Transaction) -> Color {
@@ -377,17 +391,18 @@ struct TransactionListView: View {
     
     /// 导出当前筛选的数据
     private func exportCurrentFiltered() {
+        guard appState.subscriptionManager.hasAccess(to: .exportData) else { return }
         let dateFormatter = DateFormatter()
         dateFormatter.dateFormat = "yyyy-MM"
         let monthStr = dateFormatter.string(from: selectedMonth)
-        let ledgerName = appState.currentLedger?.name ?? "全部"
+        let ledgerName = appState.currentLedger?.name ?? AppLocalization.string("全部")
         
         var typeSuffix = ""
         if let type = selectedType {
             typeSuffix = "_\(type.displayName)"
         }
         
-        let fileName = "流水明细_\(ledgerName)_\(monthStr)\(typeSuffix).csv"
+        let fileName = "\(AppLocalization.string("流水明细"))_\(ledgerName)_\(monthStr)\(typeSuffix).csv"
         
         if let url = CSVExporter.exportToFile(transactions: filteredTransactions, fileName: fileName) {
             ShareUtils.share(url: url)
@@ -396,155 +411,127 @@ struct TransactionListView: View {
     
     /// 导出指定时间范围的数据
     private func exportByDateRange() {
-        // 获取时间范围内的交易（只按账本和时间过滤，不按类型和搜索过滤）
-        var transactions = allTransactions
-        
-        // 按账本过滤
-        if let currentLedger = appState.currentLedger {
-            transactions = transactions.filter { $0.ledger?.id == currentLedger.id }
-        }
-        
-        // 按时间范围过滤
-        let calendar = Calendar.current
-        let startOfDay = calendar.startOfDay(for: exportStartDate)
-        let endOfDay = calendar.date(bySettingHour: 23, minute: 59, second: 59, of: exportEndDate)!
-        transactions = transactions.filter { $0.date >= startOfDay && $0.date <= endOfDay }
-        
+        guard appState.subscriptionManager.hasAccess(to: .exportData) else { return }
+        let transactions = transactionsInExportRange
+
         // 生成文件名
         let dateFormatter = DateFormatter()
         dateFormatter.dateFormat = "yyyyMMdd"
         let startStr = dateFormatter.string(from: exportStartDate)
         let endStr = dateFormatter.string(from: exportEndDate)
-        let ledgerName = appState.currentLedger?.name ?? "全部"
+        let ledgerName = appState.currentLedger?.name ?? AppLocalization.string("全部")
         
-        let fileName = "流水明细_\(ledgerName)_\(startStr)-\(endStr).csv"
+        let fileName = "\(AppLocalization.string("流水明细"))_\(ledgerName)_\(startStr)-\(endStr).csv"
         
         if let url = CSVExporter.exportToFile(transactions: transactions, fileName: fileName) {
             ShareUtils.share(url: url)
         }
     }
     
-    /// 计算指定时间范围内的交易数量
-    private func countTransactionsInRange() -> Int {
-        var transactions = allTransactions
-        
-        // 按账本过滤
-        if let currentLedger = appState.currentLedger {
-            transactions = transactions.filter { $0.ledger?.id == currentLedger.id }
-        }
-        
-        // 按时间范围过滤
+    private var transactionsInExportRange: [Transaction] {
+        guard let currentLedger = appState.currentLedger else { return [] }
         let calendar = Calendar.current
-        let startOfDay = calendar.startOfDay(for: exportStartDate)
-        let endOfDay = calendar.date(bySettingHour: 23, minute: 59, second: 59, of: exportEndDate)!
-        transactions = transactions.filter { $0.date >= startOfDay && $0.date <= endOfDay }
-        
-        return transactions.count
+        let start = calendar.startOfDay(for: exportStartDate)
+        guard let end = calendar.dateInterval(of: .day, for: exportEndDate)?.end else { return [] }
+        return allTransactions.filter {
+            $0.ledger?.id == currentLedger.id && $0.date >= start && $0.date < end
+        }
+    }
+
+    private func countTransactionsInRange() -> Int {
+        transactionsInExportRange.count
     }
 }
 
 // MARK: - Transaction Row Link
 
 private struct TransactionRowLink: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let transaction: Transaction
     
     var body: some View {
         NavigationLink(destination: TransactionDetailView(transaction: transaction)) {
-            HStack(spacing: Spacing.m) {
-                // 圆形图标 (参考UI样式)
-                if let category = transaction.category {
-                    ZStack {
-                        Circle()
-                            .fill(Color(hex: category.colorHex))
-                            .frame(width: 44, height: 44)
-                        
-                        PhosphorIcon.icon(named: category.iconName, weight: .fill)
-                            .frame(width: 24, height: 24)
-                            .foregroundStyle(.white)
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
+                        HStack(spacing: Spacing.s) {
+                            icon
+                            title
+                            Spacer(minLength: 0)
+                            chevron
+                        }
+                        amount
+                        accountSummary
                     }
-                    .shadow(color: Color(hex: category.colorHex).opacity(0.3), radius: 4, y: 2)
                 } else {
-                    ZStack {
-                        Circle()
-                            .fill(Color.gray)
-                            .frame(width: 44, height: 44)
-                        
-                        PhosphorIcon.icon(named: transaction.type.phosphorIcon, weight: .fill)
-                            .frame(width: 24, height: 24)
-                            .foregroundStyle(.white)
-                    }
-                    .shadow(color: Color.gray.opacity(0.3), radius: 4, y: 2)
-                }
-                
-                // 信息
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(transaction.category?.name ?? transaction.type.displayName)
-                        .font(.body)
-                        .foregroundStyle(.primary)
-                    
-                    HStack(spacing: 4) {
-                        if let account = transaction.fromAccount {
-                            Text(account.name)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
+                    HStack(spacing: Spacing.m) {
+                        icon
+                        VStack(alignment: .leading, spacing: Spacing.xs) {
+                            title
+                            accountSummary
                         }
-                        
-                        if transaction.type == .transfer, let toAccount = transaction.toAccount {
-                            Text("→")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                            
-                            Text(toAccount.name)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        } else {
-                            Text("•")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                            
-                            Text(formatTime(transaction.date))
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
+                        Spacer(minLength: 0)
+                        amount
+                        chevron
                     }
                 }
-                
-                Spacer()
-                
-                // 金额
-                Text(formatAmount(transaction))
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
-                    .foregroundColor(amountColor(for: transaction))
-                    .monospacedDigit()
-                
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(.tertiary)
             }
             .padding(.horizontal, Spacing.l)
-            .padding(.vertical, Spacing.m)
+            .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? Spacing.s : Spacing.m)
             .background(Color(.systemBackground))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("transaction.row.\(transaction.id.uuidString)")
     }
     
-    private func formatTime(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: date)
+    private var icon: some View {
+        let color = transaction.category.map { Color(hex: $0.colorHex) } ?? .gray
+        let name = transaction.category?.iconName ?? transaction.type.phosphorIcon
+        return Circle()
+            .fill(color)
+            .frame(width: 44, height: 44)
+            .overlay {
+                PhosphorIcon.icon(named: name, weight: .fill)
+                    .frame(width: 24, height: 24)
+                    .foregroundStyle(.white)
+            }
+            .shadow(color: color.opacity(0.3), radius: 4, y: 2)
+            .accessibilityHidden(true)
     }
-    
-    private func formatAmount(_ transaction: Transaction) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.currencyCode = transaction.fromAccount?.ledger?.currencyCode ?? "CNY"
-        
-        let sign = transaction.type == .expense ? "-" : (transaction.type == .income ? "+" : "")
-        let amount = formatter.string(from: transaction.amount as NSDecimalNumber) ?? "¥0"
-        
-        return sign + amount
+
+    private var chevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(.tertiary)
+            .accessibilityHidden(true)
+    }
+
+    private var title: some View {
+        Text(transaction.category?.name ?? transaction.type.displayName)
+            .font(.body)
+            .foregroundStyle(.primary)
+    }
+
+    private var accountSummary: some View {
+        let account = transaction.fromAccount?.name
+        let summary: String
+        if transaction.type == .transfer, let destination = transaction.toAccount {
+            summary = [account, destination.name].compactMap { $0 }.joined(separator: " → ")
+        } else {
+            summary = [account, transaction.date.timeString].compactMap { $0 }.joined(separator: " • ")
+        }
+        return Text(verbatim: summary)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var amount: some View {
+        Text(transaction.displayAmount)
+            .font(.system(.body, design: .rounded, weight: .semibold))
+            .foregroundStyle(amountColor(for: transaction))
+            .monospacedDigit()
+            .layoutPriority(1)
     }
     
     private func amountColor(for transaction: Transaction) -> Color {
@@ -584,51 +571,52 @@ private struct QuickFilterButton: View {
 // MARK: - Transaction Section Header
 
 private struct TransactionSectionHeader: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let date: Date
     let totalExpense: Decimal
+    let currencyCode: String
     
     private var dateText: String {
         let calendar = Calendar.current
         if calendar.isDateInToday(date) {
-            return "今天"
+            return AppLocalization.string("今天")
         } else if calendar.isDateInYesterday(date) {
-            return "昨天"
+            return AppLocalization.string("昨天")
         } else {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "zh_CN")
-            formatter.dateFormat = "MM月dd日"
-            return formatter.string(from: date)
+            return date.formatted(.dateTime.month(.abbreviated).day())
         }
     }
     
     private var weekdayText: String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "EEEE"
-        return formatter.string(from: date)
+        return date.formatted(.dateTime.weekday(.wide))
     }
     
     var body: some View {
-        HStack {
-            Text(dateText)
-                .font(.subheadline)
-                .fontWeight(.semibold)
-                .foregroundColor(.primary)
-            
-            Text(weekdayText)
-                .font(.caption)
-                .foregroundColor(.secondary)
-            
-            Spacer()
-            
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xxs))
+            : AnyLayout(HStackLayout())
+        layout {
+            if dynamicTypeSize.isAccessibilitySize {
+                Text(verbatim: "\(dateText) · \(weekdayText)")
+                    .font(.caption.weight(.semibold))
+            } else {
+                Text(dateText)
+                    .font(.subheadline.weight(.semibold))
+                Text(weekdayText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+            }
+
             if totalExpense > 0 {
-                Text("支出: \(totalExpense.formatted(.currency(code: "CNY")))")
+                Text("支出: \(totalExpense.toCurrencyString(currencyCode: currencyCode))")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.l)
-        .padding(.vertical, Spacing.s)
+        .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? Spacing.xs : Spacing.s)
     }
 }
 

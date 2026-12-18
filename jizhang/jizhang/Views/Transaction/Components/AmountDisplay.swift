@@ -13,49 +13,42 @@ struct AmountDisplay: View {
     let fontSize: CGFloat
     let isLargeDisplay: Bool
     let showCurrency: Bool
+    let currencyCode: String
     
     init(
         amount: Binding<Decimal>,
         fontSize: CGFloat = 56,
         isLargeDisplay: Bool = true,
-        showCurrency: Bool = true
+        showCurrency: Bool = true,
+        currencyCode: String = "CNY"
     ) {
         self._amount = amount
         self.fontSize = fontSize
         self.isLargeDisplay = isLargeDisplay
         self.showCurrency = showCurrency
+        self.currencyCode = currencyCode
     }
     
     var body: some View {
-        HStack(spacing: 4) {
-            if showCurrency {
-                Text("¥")
-                    .font(.system(size: fontSize * 0.5, weight: .regular))
-                    .foregroundColor(.secondary)
-            }
-            
-            Text(formattedAmount)
-                .font(.system(size: fontSize, weight: .bold, design: .rounded))
-                .foregroundColor(.primary)
-                .monospacedDigit() // 关键:等宽数字防止跳动
-                .minimumScaleFactor(0.5)
-                .lineLimit(1)
-        }
+        Text(formattedAmount)
+            .font(.system(size: fontSize, weight: .bold, design: .rounded))
+            .foregroundColor(.primary)
+            .monospacedDigit()
+            .minimumScaleFactor(0.5)
+            .lineLimit(1)
         .frame(maxWidth: .infinity)
     }
     
     private var formattedAmount: String {
-        if amount == 0 {
-            return "0"
+        guard showCurrency else {
+            let formatter = NumberFormatter()
+            formatter.numberStyle = .decimal
+            formatter.locale = .current
+            formatter.minimumFractionDigits = isLargeDisplay ? 2 : 0
+            formatter.maximumFractionDigits = 2
+            return formatter.string(from: amount as NSDecimalNumber) ?? "0"
         }
-        
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = isLargeDisplay ? 2 : 0
-        formatter.maximumFractionDigits = 2
-        formatter.groupingSeparator = ","
-        
-        return formatter.string(from: amount as NSDecimalNumber) ?? "0"
+        return amount.toCurrencyString(currencyCode: currencyCode)
     }
 }
 

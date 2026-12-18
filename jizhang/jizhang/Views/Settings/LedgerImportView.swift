@@ -393,7 +393,7 @@ struct LedgerImportView: View {
             loadFile(at: url)
             
         case .failure(let error):
-            errorMessage = "文件选择失败: \(error.localizedDescription)"
+            errorMessage = AppLocalization.format("文件选择失败: %@", error.localizedDescription)
             showErrorAlert = true
             HapticManager.error()
         }
@@ -414,7 +414,7 @@ struct LedgerImportView: View {
         } catch {
             selectedFileData = nil
             importPreview = nil
-            errorMessage = "文件读取失败: \(error.localizedDescription)"
+            errorMessage = AppLocalization.format("文件读取失败: %@", error.localizedDescription)
             showErrorAlert = true
             HapticManager.error()
         }
@@ -422,10 +422,15 @@ struct LedgerImportView: View {
     
     private func performImport() async {
         guard let data = selectedFileData else { return }
+        guard appState.subscriptionManager.hasAccess(to: .importLedger) else {
+            errorMessage = LedgerError.premiumRequired.localizedDescription
+            showErrorAlert = true
+            return
+        }
         
         isImporting = true
         progress = 0
-        progressMessage = "正在准备导入..."
+        progressMessage = AppLocalization.string("正在准备导入...")
         
         let service = LedgerImportService(modelContext: modelContext)
         service.progressHandler = { prog, message in
@@ -471,7 +476,7 @@ private struct StatisticItem: View {
             Text("\(count)")
                 .font(.headline)
                 .foregroundStyle(.primary)
-            Text(title)
+            Text(AppLocalization.string(title))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }

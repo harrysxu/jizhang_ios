@@ -14,6 +14,7 @@ struct SmallWidgetView: View {
     
     /// 预算状态颜色
     private var statusColor: Color {
+        guard data.hasBudget else { return .secondary }
         let percentage = data.budgetUsagePercentage
         if percentage < 0.8 {
             return .green
@@ -26,6 +27,7 @@ struct SmallWidgetView: View {
     
     /// 预算状态图标
     private var statusIcon: String {
+        guard data.hasBudget else { return "gauge.with.dots.needle.33percent" }
         let percentage = data.budgetUsagePercentage
         if percentage < 0.8 {
             return "checkmark.circle.fill"
@@ -55,56 +57,37 @@ struct SmallWidgetView: View {
             
             // 金额显示
             VStack(alignment: .leading, spacing: 4) {
-                Text("¥\(formattedAmount(data.todayExpense))")
+                Text(formattedAmount(data.todayExpense))
                     .font(.system(size: 28, weight: .bold, design: .rounded))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.5)
                 
-                Text("预算 ¥\(formattedAmount(data.todayBudget))")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                Group {
+                    if data.hasBudget {
+                        Text("安全日均 \(formattedAmount(data.todayBudget))")
+                    } else {
+                        Text("未设预算")
+                    }
+                }
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
             }
-            
+
             Spacer()
             
-            // 预算进度条
-            VStack(alignment: .leading, spacing: 2) {
-                HStack {
-                    Text("\(Int(data.budgetUsagePercentage * 100))%")
+            if data.hasBudget {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("预算已用 \(data.budgetPercentText)")
                         .font(.caption2)
                         .foregroundStyle(statusColor)
-                    
-                    Spacer()
-                    
-                    if data.todayBudget > data.todayExpense {
-                        Text("剩余 ¥\(formattedAmount(data.todayBudget - data.todayExpense))")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Text("超支")
-                            .font(.caption2)
-                            .foregroundStyle(.red)
-                    }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    ProgressView(value: data.budgetProgress)
+                        .tint(statusColor)
                 }
-                
-                GeometryReader { geometry in
-                    ZStack(alignment: .leading) {
-                        // 背景
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(.quaternary)
-                            .frame(height: 4)
-                        
-                        // 进度
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(statusColor)
-                            .frame(
-                                width: min(geometry.size.width * CGFloat(data.budgetUsagePercentage), geometry.size.width),
-                                height: 4
-                            )
-                    }
-                }
-                .frame(height: 4)
             }
         }
         .padding()
@@ -117,12 +100,7 @@ struct SmallWidgetView: View {
     
     /// 格式化金额
     private func formattedAmount(_ amount: Decimal) -> String {
-        let nsNumber = amount as NSDecimalNumber
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = 0
-        formatter.maximumFractionDigits = 2
-        return formatter.string(from: nsNumber) ?? "0"
+        amount.toCurrencyString(currencyCode: data.currencyCode)
     }
 }
 
@@ -143,7 +121,7 @@ struct SmallWidgetView: View {
             budgetUsagePercentage: 0.78,
             recentTransactions: [],
             lastUpdateTime: Date(),
-            ledgerName: "我的账本"
+            ledgerName: WidgetLocalization.string("我的账本")
         )
     )
     
@@ -159,7 +137,7 @@ struct SmallWidgetView: View {
             budgetUsagePercentage: 1.28,
             recentTransactions: [],
             lastUpdateTime: Date(),
-            ledgerName: "我的账本"
+            ledgerName: WidgetLocalization.string("我的账本")
         )
     )
 }

@@ -260,15 +260,11 @@ struct ChartDataProcessor {
         let previousAmount = sumAmount(transactions: previousTransactions, type: type)
         
         let difference = currentAmount - previousAmount
-        let changeRate: Double = previousAmount > 0 
-            ? Double(truncating: (difference / previousAmount) as NSNumber) * 100 
-            : (currentAmount > 0 ? 100 : 0)
-        
         return PeriodComparisonData(
             currentAmount: currentAmount,
             previousAmount: previousAmount,
             difference: difference,
-            changeRate: changeRate
+            changeRate: percentageChange(difference: difference, previous: previousAmount)
         )
     }
     
@@ -295,18 +291,14 @@ struct ChartDataProcessor {
             let previousAmount = previous?.amount ?? 0
             let difference = currentAmount - previousAmount
             
-            let changeRate: Double = previousAmount > 0
-                ? Double(truncating: (difference / previousAmount) as NSNumber) * 100
-                : (currentAmount > 0 ? 100 : 0)
-            
             result.append(CategoryComparisonData(
                 categoryId: categoryId,
-                categoryName: current?.name ?? previous?.name ?? "未知",
+                categoryName: current?.name ?? previous?.name ?? AppLocalization.string("未知"),
                 colorHex: current?.color ?? previous?.color ?? "#BDBDBD",
                 currentAmount: currentAmount,
                 previousAmount: previousAmount,
                 difference: difference,
-                changeRate: changeRate
+                changeRate: percentageChange(difference: difference, previous: previousAmount)
             ))
         }
         
@@ -314,6 +306,11 @@ struct ChartDataProcessor {
         return result.sorted { $0.currentAmount > $1.currentAmount }
     }
     
+    private static func percentageChange(difference: Decimal, previous: Decimal) -> Double? {
+        guard previous > 0 else { return nil }
+        return Double(truncating: (difference / previous) as NSNumber) * 100
+    }
+
     /// 按账户统计收支
     /// - Parameters:
     ///   - transactions: 选定时间范围内的交易
@@ -522,10 +519,7 @@ struct ChartDataProcessor {
     }
     
     private static func formatMonthLabel(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "M月"
-        return formatter.string(from: date)
+        date.formatted(.dateTime.month(.abbreviated))
     }
 }
 
@@ -536,7 +530,7 @@ struct PeriodComparisonData {
     let currentAmount: Decimal
     let previousAmount: Decimal
     let difference: Decimal
-    let changeRate: Double  // 百分比变化
+    let changeRate: Double?
     
     var isIncrease: Bool { difference > 0 }
     var isDecrease: Bool { difference < 0 }
@@ -551,7 +545,7 @@ struct CategoryComparisonData: Identifiable {
     let currentAmount: Decimal
     let previousAmount: Decimal
     let difference: Decimal
-    let changeRate: Double
+    let changeRate: Double?
     
     var isIncrease: Bool { difference > 0 }
     var isDecrease: Bool { difference < 0 }

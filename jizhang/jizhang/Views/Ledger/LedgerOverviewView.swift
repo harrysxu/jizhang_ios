@@ -144,14 +144,14 @@ struct LedgerOverviewView: View {
             HStack(spacing: 16) {
                 StatCard(
                     title: "本月交易",
-                    value: "\(ledger.thisMonthTransactionCount)笔",
+                    value: AppLocalization.format("%lld 笔", ledger.thisMonthTransactionCount),
                     icon: "list.bullet",
                     color: .green
                 )
                 
                 StatCard(
                     title: "总交易",
-                    value: "\((ledger.transactions ?? []).count)笔",
+                    value: AppLocalization.format("%lld 笔", (ledger.transactions ?? []).count),
                     icon: "chart.line.uptrend.xyaxis",
                     color: .orange
                 )
@@ -274,7 +274,7 @@ struct StatCard: View {
                 .font(.title2)
                 .fontWeight(.bold)
             
-            Text(title)
+            Text(AppLocalization.string(title))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -299,7 +299,7 @@ struct ActionButton: View {
                     .foregroundStyle(.blue)
                     .frame(width: 28)
                 
-                Text(title)
+                Text(AppLocalization.string(title))
                     .foregroundStyle(.primary)
                 
                 Spacer()

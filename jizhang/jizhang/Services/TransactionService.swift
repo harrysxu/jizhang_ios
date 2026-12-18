@@ -63,15 +63,15 @@ enum TransactionServiceError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidAmount: return "金额必须大于 0"
-        case .ledgerNotFound: return "未找到账本"
-        case .accountNotFound: return "未找到账户"
-        case .destinationAccountRequired: return "请选择转入账户"
-        case .sameTransferAccount: return "转出和转入账户不能相同"
-        case .categoryRequired: return "请选择分类"
-        case .crossLedgerRelationship: return "账户、分类和标签必须属于当前账本"
-        case .transactionNotFound: return "未找到这笔交易"
-        case .undoExpired: return "撤销时间已结束"
+        case .invalidAmount: return AppLocalization.string("金额必须大于0")
+        case .ledgerNotFound: return AppLocalization.string("未找到账本")
+        case .accountNotFound: return AppLocalization.string("未找到账户")
+        case .destinationAccountRequired: return AppLocalization.string("请选择转入账户")
+        case .sameTransferAccount: return AppLocalization.string("转出和转入账户不能相同")
+        case .categoryRequired: return AppLocalization.string("请选择分类")
+        case .crossLedgerRelationship: return AppLocalization.string("账户、分类和标签必须属于当前账本")
+        case .transactionNotFound: return AppLocalization.string("未找到这笔交易")
+        case .undoExpired: return AppLocalization.string("撤销时间已结束")
         }
     }
 }

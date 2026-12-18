@@ -19,10 +19,10 @@ enum AccountType: String, Codable, CaseIterable {
     
     var displayName: String {
         switch self {
-        case .cash: return "现金"
-        case .checking: return "储蓄卡"
-        case .creditCard: return "信用卡"
-        case .eWallet: return "电子钱包"
+        case .cash: return AppLocalization.string("现金")
+        case .checking: return AppLocalization.string("储蓄卡")
+        case .creditCard: return AppLocalization.string("信用卡")
+        case .eWallet: return AppLocalization.string("电子钱包")
         }
     }
     

@@ -33,25 +33,22 @@ struct GetBudgetIntent: AppIntent {
             .summary(ledgerID: ledger.id, at: now)
         
         // 5. 构建响应
-        let message: String
-        if summary.totalBudget > 0 {
-            let remaining = summary.remaining
-            let percentage = Int(summary.progress * 100)
-            
-            if remaining > 0 {
-                message = "本月预算还剩 ¥\(formatAmount(remaining))，已使用\(percentage)%"
-            } else {
-                message = "本月预算已超支 ¥\(formatAmount(abs(remaining)))，使用了\(percentage)%"
-            }
-        } else {
-            message = "当前没有生效中的预算"
-        }
-        
+        let message = Self.response(summary, currencyCode: ledger.currencyCode)
         let dialog = IntentDialog(stringLiteral: message)
         
         return .result(value: message, dialog: dialog)
     }
     
+    static func response(_ summary: BudgetSummary, currencyCode: String) -> String {
+        guard summary.totalBudget > 0 else { return AppLocalization.string("当前没有生效中的预算") }
+        let amount = abs(summary.remaining).toCurrencyString(currencyCode: currencyCode)
+        let percentage = summary.progress.formatted(.percent.precision(.fractionLength(0)))
+        if summary.remaining >= 0 {
+            return AppLocalization.format("本月预算还剩 %@，已使用%@", amount, percentage)
+        }
+        return AppLocalization.format("本月预算已超支 %@，使用了%@", amount, percentage)
+    }
+
     // MARK: - Helper Methods
     
     private func getCurrentLedger(context: ModelContext, appGroupIdentifier: String) async throws -> Ledger? {
@@ -72,12 +69,4 @@ struct GetBudgetIntent: AppIntent {
         return try context.fetch(descriptor).first
     }
     
-    private func formatAmount(_ amount: Decimal) -> String {
-        let nsNumber = amount as NSDecimalNumber
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = 2
-        formatter.maximumFractionDigits = 2
-        return formatter.string(from: nsNumber) ?? "0.00"
-    }
 }

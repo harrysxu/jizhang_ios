@@ -32,10 +32,10 @@ final class AccountModelTests: XCTestCase {
     // MARK: - 账户类型测试
     
     func testAccountTypes() {
-        XCTAssertEqual(AccountType.cash.displayName, "现金")
-        XCTAssertEqual(AccountType.checking.displayName, "储蓄卡")
-        XCTAssertEqual(AccountType.creditCard.displayName, "信用卡")
-        XCTAssertEqual(AccountType.eWallet.displayName, "电子钱包")
+        XCTAssertEqual(AccountType.cash.displayName, (Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "Cash" : "现金"))
+        XCTAssertEqual(AccountType.checking.displayName, (Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "Debit Card" : "储蓄卡"))
+        XCTAssertEqual(AccountType.creditCard.displayName, (Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "Credit Card" : "信用卡"))
+        XCTAssertEqual(AccountType.eWallet.displayName, (Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "E-wallet" : "电子钱包"))
     }
     
     func testAccountTypeDefaultIcons() {

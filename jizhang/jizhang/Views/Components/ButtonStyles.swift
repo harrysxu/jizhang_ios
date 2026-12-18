@@ -83,7 +83,7 @@ struct PrimaryActionButton: View {
                     Image(systemName: icon)
                         .font(.headline)
                 }
-                Text(title)
+                Text(AppLocalization.string(title))
             }
         }
         .primaryActionButtonStyle(backgroundColor: backgroundColor)

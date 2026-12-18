@@ -12,6 +12,7 @@ struct IncomeExpenseChartView: View {
     let data: [DailyData]
     let reportType: ReportType
     let period: ReportPeriod
+    var currencyCode: String = AppConstants.defaultCurrencyCode
     
     var body: some View {
         GlassCard(padding: Spacing.l) {
@@ -197,20 +198,7 @@ struct IncomeExpenseChartView: View {
     
     // 格式化金额
     private func formatAmount(_ amount: Decimal) -> String {
-        let absAmount = abs(amount)
-        
-        if absAmount >= 100000000 {
-            // 亿级别
-            return "¥\((amount / 100000000).formatted(.number.precision(.fractionLength(0...1))))亿"
-        } else if absAmount >= 10000 {
-            // 万级别
-            return "¥\((amount / 10000).formatted(.number.precision(.fractionLength(0...1))))万"
-        } else if absAmount >= 1000 {
-            // k级别
-            return "¥\((amount / 1000).formatted(.number.precision(.fractionLength(0...1))))k"
-        } else {
-            return "¥\(amount.formatted(.number.precision(.fractionLength(0))))"
-        }
+        amount.toCurrencyString(currencyCode: currencyCode)
     }
 }
 

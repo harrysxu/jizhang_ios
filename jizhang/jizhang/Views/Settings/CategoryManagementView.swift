@@ -225,7 +225,7 @@ struct CategoryManagementView: View {
     private func deleteCategory(_ category: Category) {
         // 检查是否有关联交易
         if !(category.transactions ?? []).isEmpty {
-            deleteErrorMessage = "分类「\(category.name)」下有 \((category.transactions ?? []).count) 笔交易记录，无法删除。请先删除或转移相关交易。"
+            deleteErrorMessage = AppLocalization.format("分类「%@」下有 %lld 笔交易记录，无法删除。请先删除或转移相关交易。", category.name, (category.transactions ?? []).count)
             showDeleteErrorAlert = true
             return
         }
@@ -234,7 +234,7 @@ struct CategoryManagementView: View {
         if category.isParentCategory {
             for child in (category.children ?? []) {
                 if !(child.transactions ?? []).isEmpty {
-                    deleteErrorMessage = "子分类「\(child.name)」下有 \((child.transactions ?? []).count) 笔交易记录，无法删除。请先删除或转移相关交易。"
+                    deleteErrorMessage = AppLocalization.format("子分类「%@」下有 %lld 笔交易记录，无法删除。请先删除或转移相关交易。", child.name, (child.transactions ?? []).count)
                     showDeleteErrorAlert = true
                     return
                 }
@@ -251,7 +251,7 @@ struct CategoryManagementView: View {
         do {
             try modelContext.save()
         } catch {
-            deleteErrorMessage = "删除失败: \(error.localizedDescription)"
+            deleteErrorMessage = AppLocalization.format("删除失败: %@", error.localizedDescription)
             showDeleteErrorAlert = true
         }
     }

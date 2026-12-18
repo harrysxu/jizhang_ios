@@ -67,9 +67,7 @@ struct MonthYearPicker: View {
     
     /// 格式化日期为 "2026-01" 格式
     private var formattedDate: String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM"
-        return formatter.string(from: selectedDate)
+        selectedDate.formatted(.dateTime.year().month(.abbreviated))
     }
     
     // MARK: - Methods
@@ -216,7 +214,7 @@ private struct YearChip: View {
     
     var body: some View {
         Button(action: action) {
-            Text("\(year)年")
+            Text(year.formatted(.number.grouping(.never)))
                 .font(isSelected ? .body.weight(.semibold) : .body)
                 .foregroundColor(isSelected ? .white : .primary)
                 .padding(.horizontal, 20)
@@ -239,7 +237,7 @@ private struct MonthChip: View {
     
     var body: some View {
         Button(action: action) {
-            Text("\(month)月")
+            Text(Calendar.current.shortStandaloneMonthSymbols[month - 1])
                 .font(isSelected ? .callout.weight(.semibold) : .callout)
                 .foregroundColor(isSelected ? .white : .primary)
                 .frame(maxWidth: .infinity)

@@ -32,8 +32,8 @@ final class CategoryModelTests: XCTestCase {
     // MARK: - 分类类型测试
     
     func testCategoryTypes() {
-        XCTAssertEqual(CategoryType.expense.displayName, "支出")
-        XCTAssertEqual(CategoryType.income.displayName, "收入")
+        XCTAssertEqual(CategoryType.expense.displayName, (Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "Expense" : "支出"))
+        XCTAssertEqual(CategoryType.income.displayName, (Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "Income" : "收入"))
     }
     
     func testCategoryTypeColors() {

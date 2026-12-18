@@ -15,6 +15,8 @@ struct CategoryGridPicker: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(AppState.self) private var appState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .caption) private var cellWidth: CGFloat = 94
     
     let type: TransactionType
     @Binding var selectedCategory: Category?
@@ -24,12 +26,6 @@ struct CategoryGridPicker: View {
     
     var body: some View {
         VStack(spacing: 0) {
-            // 手柄
-            Capsule()
-                .fill(Color.secondary.opacity(0.3))
-                .frame(width: 40, height: 4)
-                .padding(.top, 8)
-            
             // 标题
             HStack {
                 Text("选择分类")
@@ -43,7 +39,8 @@ struct CategoryGridPicker: View {
                 .font(.body)
             }
             .padding()
-            
+            .padding(.top, Spacing.s)
+
             // 父分类选择(如果有多个父分类)
             if !parentCategories.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -61,15 +58,16 @@ struct CategoryGridPicker: View {
                     }
                     .padding(.horizontal)
                 }
-                .frame(height: 50)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 50)
             }
             
             Divider()
             
-            // 分类网格 (参考UI样式: 5列布局)
+            // Leave enough space for translated names and accessibility sizes.
             ScrollView {
                 LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.m), count: 5),
+                    columns: [GridItem(.adaptive(minimum: min(cellWidth, 200)), spacing: Spacing.m)],
                     spacing: Spacing.l
                 ) {
                     ForEach(displayCategories) { category in
@@ -93,7 +91,8 @@ struct CategoryGridPicker: View {
                 .padding()
             }
         }
-        .presentationDetents([.medium, .large])
+        .background(Color(.systemBackground))
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
         .onAppear {
             loadCategories()
@@ -151,11 +150,13 @@ private struct ParentCategoryChip: View {
                 .foregroundColor(isSelected ? .white : .primary)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
+                .frame(minHeight: 44)
                 .background(
                     Capsule()
                         .fill(isSelected ? Color.primaryBlue : Color.secondary.opacity(0.1))
                 )
         }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -174,21 +175,25 @@ private struct CategoryGridItem: View {
                 // 图标 (直接彩色显示，无圆形背景)
                 PhosphorIcon.icon(named: category.iconName, weight: isSelected ? .fill : .regular)
                     .frame(width: 32, height: 32)
-                    .foregroundStyle(isSelected ? .primaryBlue : Color(hex: category.colorHex))
+                    .foregroundStyle(isSelected ? .brandEmerald : Color(hex: category.colorHex))
                     .scaleEffect(isPressed ? 0.9 : (isSelected ? 1.1 : 1.0))
                     .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isPressed)
                     .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isSelected)
                 
                 // 名称
                 Text(category.name)
-                    .font(.system(size: 11))
-                    .foregroundColor(isSelected ? .primaryBlue : .primary)
+                    .font(.caption)
+                    .foregroundColor(isSelected ? .brandEmerald : .primary)
                     .fontWeight(isSelected ? .semibold : .regular)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
             }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(category.name))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .simultaneousGesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { _ in isPressed = true }

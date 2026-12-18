@@ -16,6 +16,7 @@ struct SevenDayExpenseChart: View {
     // MARK: - Properties
     
     let data: [DayExpense]
+    var currencyCode: String = AppConstants.defaultCurrencyCode
     
     // MARK: - Day Expense Model
     
@@ -25,23 +26,15 @@ struct SevenDayExpenseChart: View {
         let amount: Decimal
         
         var dayName: String {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "zh_CN")
-            formatter.dateFormat = "E"  // 周一、周二...
-            return formatter.string(from: date)
+            date.formatted(.dateTime.weekday(.abbreviated))
         }
         
         var shortDayName: String {
             let calendar = Calendar.current
-            if calendar.isDateInToday(date) {
-                return "今天"
-            } else if calendar.isDateInYesterday(date) {
-                return "昨天"
+            if calendar.isDateInToday(date) || calendar.isDateInYesterday(date) {
+                return date.smartDescription
             } else {
-                let formatter = DateFormatter()
-                formatter.locale = Locale(identifier: "zh_CN")
-                formatter.dateFormat = "E"  // 周一、周二...
-                return formatter.string(from: date).replacingOccurrences(of: "星期", with: "周")
+                return date.formatted(.dateTime.weekday(.abbreviated))
             }
         }
     }
@@ -59,7 +52,7 @@ struct SevenDayExpenseChart: View {
                 Spacer()
                 
                 if let total = totalAmount {
-                    Text("总计: ¥\(total.formatted(.number.precision(.fractionLength(2))))")
+                    Text("总计: \(total.toCurrencyString(currencyCode: currencyCode))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -141,15 +134,7 @@ struct SevenDayExpenseChart: View {
     
     /// 格式化Y轴数值
     private func formatYAxisValue(_ value: Double) -> String {
-        if value >= 10000 {
-            return "\(Int(value / 10000))万"
-        } else if value >= 1000 {
-            return "\(Int(value / 1000))千"
-        } else if value == 0 {
-            return "0"
-        } else {
-            return "\(Int(value))"
-        }
+        Decimal(value).toCurrencyString(currencyCode: currencyCode)
     }
 }
 

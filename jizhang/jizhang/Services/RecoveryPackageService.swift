@@ -7,9 +7,9 @@ enum RecoveryPackageError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .storeUnavailable:
-            return "没有可导出的原始数据路径。"
+            return AppLocalization.string("没有可导出的原始数据路径。")
         case .noStoreFiles:
-            return "没有找到可导出的原始数据文件。"
+            return AppLocalization.string("没有找到可导出的原始数据文件。")
         }
     }
 }
@@ -21,7 +21,10 @@ struct RecoveryPackageService {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyyMMdd-HHmmss"
         let packageURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("简记账恢复包-\(formatter.string(from: Date())).jizhang-recovery", isDirectory: true)
+            .appendingPathComponent(
+                AppLocalization.format("简记账恢复包-%@", formatter.string(from: Date())) + ".jizhang-recovery",
+                isDirectory: true
+            )
 
         try FileManager.default.createDirectory(
             at: packageURL,

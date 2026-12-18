@@ -47,10 +47,10 @@ final class TransactionModelTests: XCTestCase {
     // MARK: - 交易类型测试
     
     func testTransactionTypes() {
-        XCTAssertEqual(TransactionType.expense.displayName, "支出")
-        XCTAssertEqual(TransactionType.income.displayName, "收入")
-        XCTAssertEqual(TransactionType.transfer.displayName, "转账")
-        XCTAssertEqual(TransactionType.adjustment.displayName, "调整")
+        XCTAssertEqual(TransactionType.expense.displayName, (Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "Expense" : "支出"))
+        XCTAssertEqual(TransactionType.income.displayName, (Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "Income" : "收入"))
+        XCTAssertEqual(TransactionType.transfer.displayName, (Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "Transfer" : "转账"))
+        XCTAssertEqual(TransactionType.adjustment.displayName, (Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "Adjustment" : "调整"))
     }
     
     func testTransactionTypeIcons() {

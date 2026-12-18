@@ -11,6 +11,7 @@ import Charts
 /// 账户统计报表视图 - 按账户展示收支情况
 struct AccountStatisticsView: View {
     let data: [AccountStatisticsData]
+    var currencyCode: String = AppConstants.defaultCurrencyCode
     
     @State private var selectedAccount: AccountStatisticsData?
     @State private var showAllAccounts = false
@@ -237,7 +238,13 @@ struct AccountStatisticsView: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(showAllAccounts ? "收起" : "查看全部 \(data.count) 个账户")
+                        Group {
+                            if showAllAccounts {
+                                Text("收起")
+                            } else {
+                                Text("查看全部 \(data.count) 个账户")
+                            }
+                        }
                             .font(.caption)
                         
                         Image(systemName: showAllAccounts ? "chevron.up" : "chevron.down")
@@ -320,25 +327,11 @@ struct AccountStatisticsView: View {
     // MARK: - 格式化方法
     
     private func formatAmount(_ amount: Decimal) -> String {
-        let absAmount = abs(amount)
-        
-        if absAmount >= 100000000 {
-            return "¥\((amount / 100000000).formatted(.number.precision(.fractionLength(1))))亿"
-        } else if absAmount >= 10000 {
-            return "¥\((amount / 10000).formatted(.number.precision(.fractionLength(1))))万"
-        } else {
-            return "¥\(amount.formatted(.number.precision(.fractionLength(0))))"
-        }
+        amount.toCurrencyString(currencyCode: currencyCode)
     }
     
     private func formatCompactAmount(_ amount: Decimal) -> String {
-        let absAmount = abs(amount)
-        
-        if absAmount >= 10000 {
-            return "\((amount / 10000).formatted(.number.precision(.fractionLength(1))))万"
-        } else {
-            return "\(amount.formatted(.number.precision(.fractionLength(0))))"
-        }
+        amount.toCurrencyString(currencyCode: currencyCode)
     }
 }
 

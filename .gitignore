@@ -120,3 +120,15 @@ iOSInjectionProject/
 # StoreKit configuration
 *.storekit
 !jizhang/Products.storekit
+
+# Local QA evidence, private review notes and store artwork for 2.1.0
+/docs/本地索引.md
+/docs/优化建议-2026-12-14.md
+/docs/2026-12-1[4-8]/
+
+# Local build, test and Python artifacts
+/jizhang/build.log
+*.xcresult/
+*.xcarchive/
+__pycache__/
+*.py[cod]

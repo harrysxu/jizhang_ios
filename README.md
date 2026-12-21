@@ -2,7 +2,7 @@
 
 在 iPhone 和 iPad 上记录支出、收入与转账，按账本看预算余量和每月收支。
 
-[官网](https://harrysxu.github.io/show-pages/jizhang-ios/) · [使用帮助](https://harrysxu.github.io/show-pages/jizhang-ios/support.html) · [开发文档](docs/README.md) · [问题反馈](https://github.com/harrysxu/jizhang_ios/issues)
+[官网](https://harrysxu.github.io/show-pages/jizhang-ios/) · [使用帮助与反馈](https://harrysxu.github.io/show-pages/jizhang-ios/support.html) · [开发文档](docs/README.md)
 
 | 预算还剩多少 | 这个月比上月花得多吗 |
 |:---:|:---:|

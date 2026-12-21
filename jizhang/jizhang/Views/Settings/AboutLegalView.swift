@@ -11,7 +11,7 @@ struct AboutLegalView: View {
         components.queryItems = [URLQueryItem(name: "subject", value: AppLocalization.string("简记账反馈"))]
         return components.url!
     }
-    private let projectURL = URL(string: "https://github.com/harrysxu/jizhang_ios")!
+    private let websiteURL = AppLegalLinks.website
     private let phosphorURL = URL(string: "https://github.com/phosphor-icons/swift")!
 
     private var versionText: String {
@@ -110,11 +110,11 @@ struct AboutLegalView: View {
                     identifier: "about.contactSupport"
                 )
                 externalLinkRow(
-                    title: "项目主页",
-                    subtitle: "查看项目说明和公开问题跟踪",
-                    icon: "chevron.left.forwardslash.chevron.right",
+                    title: "产品主页",
+                    subtitle: "查看功能介绍和使用帮助",
+                    icon: "globe",
                     color: .brandMuted,
-                    destination: projectURL,
+                    destination: websiteURL,
                     identifier: "about.projectHome"
                 )
             }

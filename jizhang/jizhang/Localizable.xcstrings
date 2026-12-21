@@ -8308,12 +8308,12 @@
         }
       }
     },
-    "查看项目说明和公开问题跟踪": {
+    "查看功能介绍和使用帮助": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View project documentation and public issue tracker"
+            "value": "Explore features and get help"
           }
         }
       }
@@ -8558,12 +8558,12 @@
         }
       }
     },
-    "项目主页": {
+    "产品主页": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Project Home"
+            "value": "App Website"
           }
         }
       }

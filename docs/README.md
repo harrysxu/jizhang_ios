@@ -26,6 +26,6 @@
 ## 文件位置
 
 - `docs/images/` 只放文档引用的轻量示例。运行时图标来自[工程资源](../jizhang/jizhang/Assets.xcassets/AppIcon.appiconset/Contents.json)。
-- 当前网站由独立的 [show-pages/jizhang-ios](https://github.com/harrysxu/show-pages/tree/main/jizhang-ios) 维护。仓库根目录的 `index.html` 和 `pages/` 保留旧版链接兼容性。
+- 当前网站由独立的 [show-pages/jizhang-ios](https://github.com/harrysxu/show-pages/tree/main/jizhang-ios) 维护。仓库内旧站文件仅保留跳转模板。转私有后不从本仓库发布网站。
 - 本机交接资料入口为 `docs/本地索引.md`。原始建议、各阶段截图、经营数据、私有审核信息和完整送审包仅在对应工作区留存，不随源码分发。
 - 构建缓存和测试附件放在 `build/`。清理前分清可重新生成的中间产物、升级备份、签名归档和调试符号。

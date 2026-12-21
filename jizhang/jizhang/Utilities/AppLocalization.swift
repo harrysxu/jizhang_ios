@@ -30,6 +30,12 @@ enum AppLegalLinks {
         Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true
     }
 
+    static var website: URL {
+        useEnglish
+            ? URL(string: "https://harrysxu.github.io/show-pages/jizhang-ios/index.en.html")!
+            : URL(string: "https://harrysxu.github.io/show-pages/jizhang-ios/")!
+    }
+
     static var privacy: URL {
         useEnglish
             ? URL(string: "https://harrysxu.github.io/show-pages/jizhang-ios/pages/privacy-policy.en.html")!
